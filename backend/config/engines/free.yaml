@@ -180,6 +180,7 @@ mineru:
   needs: { memory_mb: 6144, download_mb: 1200 }
   abilities: { positions: none, confidence: false, handwriting: limited, tables: true, languages: "Over 80" }
   input: { dpi: 200, longest_side: 4000 }
+  limits: ["On our test page it read every paragraph but put them in the wrong order. Check the order of plain typed pages."]
   links: { Source code: "https://github.com/opendatalab/MinerU", Documentation: "https://opendatalab.github.io/MinerU/" }
   run:
     library:

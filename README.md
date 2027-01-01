@@ -14,12 +14,22 @@ engine you choose. It runs on your own computer or server.
 
 ## Engines
 
-Ready, each with a recorded run: **RapidOCR, Tesseract, OnnxTR, Ollama, OCR.space, Azure Document
-Intelligence, OpenAI, Gemini, Groq** and **OpenRouter**.
+17 engines are ready, each with the record of a real run on a real page:
 
-Described in the settings, and hidden until someone with an account records a run: Claude, Mistral,
-Mistral OCR, Together AI, Fireworks AI, Hugging Face, Qwen, Azure OpenAI, Google Cloud Vision, Amazon
-Textract, LM Studio, and any server that speaks the common chat format.
+- **Free, on your server:** RapidOCR, Tesseract, PaddleOCR, OnnxTR, docTR, EasyOCR, and the frameworks
+  Docling, PP-StructureV3, MinerU and Marker
+- **On your own computer:** Ollama, with any vision model it runs
+- **With your own account:** OpenAI, Gemini, Groq, OpenRouter, Azure Document Intelligence, OCR.space
+
+Another 30 are described in the settings and hidden until someone with an account records a run. Their
+addresses, sign-in and requests follow the official documentation:
+
+- **OCR services:** Mistral OCR, Google Cloud Vision, Google Document AI, Amazon Textract, Azure Content
+  Understanding, LlamaParse, Reducto, Mathpix, Upstage, Datalab, LandingAI, Unstructured, Mindee, Cohere
+  Parse, Veryfi, Nanonets
+- **AI models:** Claude, Mistral, Hugging Face, Together AI, Fireworks AI, Qwen, Azure OpenAI, Amazon
+  Bedrock, Vertex AI, Grok, Cloudflare Workers AI, NVIDIA
+- **Your own:** LM Studio, and any server with the common chat format
 
 ## Run it on one computer
 

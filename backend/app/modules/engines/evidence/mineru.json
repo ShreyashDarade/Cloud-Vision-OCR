@@ -1,0 +1,24 @@
+{
+  "engine_id": "mineru",
+  "engine_version": "4.5.8",
+  "ran_on": "2027-01-01",
+  "sample": "scan-page.jpg",
+  "sample_source": "The Career and Character of Abraham Lincoln, 1915, archive.org/details/careercharactero00choa_0, public domain",
+  "seconds": 16.5,
+  "request": {
+    "image": "page.png",
+    "languages": [
+      "en"
+    ],
+    "dpi": 200
+  },
+  "response": {
+    "first_line": null,
+    "lines": 0,
+    "tables": 0,
+    "confidence": null,
+    "flags": [],
+    "usage": {}
+  },
+  "text_start": "\"At the age of twenty-five hs became a member of the Legislature of Illinois, and so continued for eight years, and, in the moantime, qualified himself by reading such law books as he could borrow at randome - for he was too poor to buy any to be called to the bar. For his second quarter of a century - during which a single term in Congress introduced him into the arena of national questions - he gave himself up to law and politics. In spite of his soaring ambition, his two years in Congress gave him no premonition of the great destiny that awaited him, and at its close, in l849, we find him a"
+}
