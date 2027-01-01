@@ -1,0 +1,102 @@
+# The whole system on one server:
+#   docker compose -f deploy/compose.yaml --env-file .env up -d --build
+name: foliotext
+
+x-backend: &backend
+  build: { context: .., dockerfile: deploy/backend.Dockerfile }
+  image: foliotext-backend
+  restart: unless-stopped
+  environment: &settings
+    FOLIOTEXT_DATABASE_URL: postgresql://foliotext:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@database:5432/foliotext
+    FOLIOTEXT_PUBLIC_URL: ${FOLIOTEXT_PUBLIC_URL:-https://localhost}
+    FOLIOTEXT_MODE: ${FOLIOTEXT_MODE:-private}
+    FOLIOTEXT_TRUSTED_PROXY_COUNT: "1"
+    FOLIOTEXT_SMTP_HOST: ${FOLIOTEXT_SMTP_HOST:-}
+    FOLIOTEXT_SMTP_PORT: ${FOLIOTEXT_SMTP_PORT:-587}
+    FOLIOTEXT_SMTP_USERNAME: ${FOLIOTEXT_SMTP_USERNAME:-}
+    FOLIOTEXT_SMTP_PASSWORD: ${FOLIOTEXT_SMTP_PASSWORD:-}
+    FOLIOTEXT_MAIL_FROM: ${FOLIOTEXT_MAIL_FROM:-}
+    FOLIOTEXT_OPERATOR_NAME: ${FOLIOTEXT_OPERATOR_NAME:-}
+    FOLIOTEXT_OPERATOR_CONTACT: ${FOLIOTEXT_OPERATOR_CONTACT:-}
+    FOLIOTEXT_OPERATOR_COUNTRY: ${FOLIOTEXT_OPERATOR_COUNTRY:-}
+  depends_on:
+    migrate: { condition: service_completed_successfully }
+  cap_drop: [ALL]
+
+# Lets bubblewrap make its own small sandbox without giving the container more rights.
+x-sandbox: &sandbox
+  security_opt: [seccomp=unconfined, apparmor=unconfined]
+
+services:
+  database:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: foliotext
+      POSTGRES_DB: foliotext
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes: [database:/var/lib/postgresql]
+    healthcheck: { test: [CMD-SHELL, pg_isready -U foliotext], interval: 5s, timeout: 3s, retries: 20 }
+
+  migrate:
+    image: liquibase/liquibase:4.33
+    command: update
+    environment:
+      LIQUIBASE_COMMAND_URL: jdbc:postgresql://database:5432/foliotext
+      LIQUIBASE_COMMAND_USERNAME: foliotext
+      LIQUIBASE_COMMAND_PASSWORD: ${POSTGRES_PASSWORD}
+      LIQUIBASE_COMMAND_CHANGELOG_FILE: db.changelog-master.yaml
+      LIQUIBASE_SEARCH_PATH: /changelog
+      LIQUIBASE_ANALYTICS_ENABLED: "false"
+    volumes: ["../backend/database/changelog:/changelog:ro"]
+    depends_on:
+      database: { condition: service_healthy }
+
+  api:
+    <<: *backend
+    command: foliotext api
+    volumes: [data:/data]
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health/ready', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  worker:
+    <<: [*backend, *sandbox]
+    command: foliotext worker
+    volumes: [data:/data]
+
+  # The only part that is given the vault key.
+  caller:
+    <<: [*backend, *sandbox]
+    command: sh -c "foliotext vault ensure && exec foliotext caller"
+    volumes: [data:/data, vault:/vault]
+    environment:
+      <<: *settings
+      FOLIOTEXT_VAULT_KEY_FOLDER: /vault
+
+  web:
+    build: { context: .., dockerfile: deploy/web.Dockerfile }
+    image: foliotext-web
+    restart: unless-stopped
+    environment:
+      FOLIOTEXT_API_ADDRESS: http://api:8000
+      FOLIOTEXT_PUBLIC_URL: ${FOLIOTEXT_PUBLIC_URL:-https://localhost}
+    depends_on:
+      api: { condition: service_healthy }
+    cap_drop: [ALL]
+
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment: { FOLIOTEXT_SITE: "${FOLIOTEXT_SITE:-localhost}" }
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "certificates:/data"]
+    depends_on: [web, api]
+
+volumes:
+  database:
+  data:
+  vault:
+  certificates:

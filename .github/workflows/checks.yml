@@ -1,0 +1,50 @@
+name: Checks
+
+on:
+  push:
+    branches-ignore: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - working-directory: backend
+        run: |
+          uv sync --frozen
+          uv run ruff check app --ignore E501
+          uv run ruff format --check app
+          uvx pip-audit --disable-pip -r <(uv export --frozen --no-dev --no-emit-project --format requirements-txt)
+
+  website:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: web } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
+      - run: npm ci
+      - run: npx next typegen && npx tsc --noEmit
+      - run: npx eslint .
+      - run: npm audit --omit=dev --audit-level=high
+
+  system:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and start the whole system
+        run: |
+          printf 'POSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 16)" > .env
+          docker compose -f deploy/compose.yaml --env-file .env up -d --build --wait --wait-timeout 240
+      - name: Open the website and the API
+        run: |
+          curl -fsSk https://localhost/ | grep -q "Foliotext"
+          curl -fsSk https://localhost/api/v1/instance
+      - if: failure()
+        run: docker compose -f deploy/compose.yaml --env-file .env logs --tail 80

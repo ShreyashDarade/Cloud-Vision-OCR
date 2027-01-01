@@ -1,0 +1,13 @@
+{$FOLIOTEXT_SITE:localhost} {
+	encode zstd gzip
+	request_body {
+		max_size 520MB
+	}
+	# The API is reached directly, so large uploads do not pass through the website.
+	handle /api/* {
+		reverse_proxy api:8000
+	}
+	handle {
+		reverse_proxy web:3000
+	}
+}

@@ -85,6 +85,18 @@ def vault() -> None:
     """Keys that protect stored credentials."""
 
 
+@vault.command("ensure")
+def vault_ensure() -> None:
+    """Create the vault key if this server has none yet."""
+    from app.core.database import transaction
+    from app.modules.connections.vault import active_key, create_key
+
+    with transaction() as session:
+        exists = active_key(session) is not None
+    if not exists:
+        click.echo(f"Vault key {create_key()} was created.")
+
+
 @vault.command("new-key")
 def vault_new_key() -> None:
     """Create the vault key, or replace it and re-seal every stored credential."""
@@ -132,6 +144,14 @@ def caller() -> None:
 @cli.command()
 def start() -> None:
     """Run every part of the backend together, for one machine."""
+    from app.core.database import database_is_ready, transaction
+    from app.modules.connections.vault import active_key, create_key
+
+    if database_is_ready():
+        with transaction() as session:
+            sealed = active_key(session) is not None
+        if not sealed:
+            create_key()
     parts = {
         name: subprocess.Popen([sys.executable, "-m", "app.cli", name])
         for name in ("api", "worker", "caller")
