@@ -12,7 +12,7 @@ import shutil
 import subprocess
 import sys
 import threading
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from pathlib import Path
 from types import TracebackType
 from typing import Any, Self
@@ -54,10 +54,13 @@ class Sandbox:
         seconds: int | None = None,
         environment: dict[str, str] | None = None,
         folder: Path,
+        writable: Iterable[Path] = (),
+        network: bool = False,
     ) -> None:
         settings = get_settings()
         self.command = list(command)
         self.readable = list(readable)
+        self.writable, self.network = list(writable), network
         self.memory_mb = memory_mb or settings.sandbox_memory_mb
         self.seconds = seconds or settings.sandbox_seconds
         self.environment = environment or {}
@@ -155,6 +158,13 @@ class Sandbox:
         }
         for folder in readable:
             command += ["--ro-bind", str(folder), str(folder)]
+        for folder in self.writable:
+            command += ["--bind", str(folder), str(folder)]
+        if self.network:
+            # Only for fetching an engine's models, when no document is anywhere near.
+            command += ["--share-net"]
+            for path in ("/etc/resolv.conf", "/etc/ssl", "/etc/hosts"):
+                command += ["--ro-bind-try", path, path]
         command += [
             "--proc",
             "/proc",

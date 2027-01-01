@@ -1,13 +1,9 @@
 """Sends a page to an address and returns the answer, as the engine settings describe."""
 
 import base64
-import datetime
-import hashlib
-import hmac
 import json
 import re
 import time
-from collections.abc import Callable
 from typing import Any
 from urllib.parse import quote, urlsplit
 
@@ -16,6 +12,7 @@ import httpx
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding
 
+from app.core.amazon import sign_for_amazon
 from app.core.exceptions import Invalid
 from app.core.safe_network import CheckedNetwork
 from app.modules.engines.answers import pick
@@ -381,53 +378,6 @@ def address_of(engine: EngineSettings, secret: dict[str, str]) -> str:
 
 def _base64(content: bytes) -> bytes:
     return base64.urlsafe_b64encode(content).rstrip(b"=")
-
-
-def sign_for_amazon(
-    method: str,
-    url: str,
-    content: bytes,
-    headers: dict[str, str],
-    secret: dict[str, str],
-    service: str,
-) -> dict[str, str]:
-    """Amazon's request signature, version 4."""
-    parts = urlsplit(url)
-    moment = datetime.datetime.now(datetime.UTC)
-    stamp, day = moment.strftime("%Y%m%dT%H%M%SZ"), moment.strftime("%Y%m%d")
-    signed = {key.lower(): value for key, value in headers.items()} | {
-        "host": parts.netloc,
-        "x-amz-date": stamp,
-    }
-    names = ";".join(sorted(signed))
-    canonical = "\n".join(
-        [
-            method,
-            parts.path or "/",
-            parts.query,
-            *(f"{name}:{signed[name].strip()}" for name in sorted(signed)),
-            "",
-            names,
-            hashlib.sha256(content).hexdigest(),
-        ]
-    )
-    scope = f"{day}/{secret['region']}/{service}/aws4_request"
-    to_sign = "\n".join(
-        ["AWS4-HMAC-SHA256", stamp, scope, hashlib.sha256(canonical.encode()).hexdigest()]
-    )
-    step: Callable[[bytes, str], bytes] = lambda key, text: hmac.new(  # noqa: E731
-        key, text.encode(), hashlib.sha256
-    ).digest()
-    key = f"AWS4{secret['secret_access_key']}".encode()
-    for part in (day, secret["region"], service, "aws4_request"):
-        key = step(key, part)
-    return {
-        "X-Amz-Date": stamp,
-        "Authorization": (
-            f"AWS4-HMAC-SHA256 Credential={secret['access_key_id']}/{scope}, "
-            f"SignedHeaders={names}, Signature={step(key, to_sign).hex()}"
-        ),
-    }
 
 
 __all__ = ["WebEngine", "WebRun", "address_of", "google_account"]

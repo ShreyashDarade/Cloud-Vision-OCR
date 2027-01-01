@@ -22,6 +22,8 @@ def default_data_folder() -> Path:
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_prefix="FOLIOTEXT_",
+        # Container setups pass every setting, and leave the unused ones empty.
+        env_ignore_empty=True,
         env_file=(REPOSITORY_ROOT / ".env", ".env"),
         env_file_encoding="utf-8",
         extra="ignore",
@@ -35,6 +37,12 @@ class Settings(BaseSettings):
         default="http://localhost:3000", description="Address people type to reach the website"
     )
     data_folder: Path = Field(default_factory=default_data_folder)
+
+    # Files are kept in the data folder unless a bucket is given: https://host/bucket
+    bucket_address: str | None = None
+    bucket_region: str = "us-east-1"
+    bucket_access_key_id: str | None = None
+    bucket_secret_access_key: SecretStr | None = None
 
     vault_key_folder: Path | None = None
     liquibase_command: str | None = None
@@ -80,6 +88,10 @@ class Settings(BaseSettings):
     def require_public_details(self) -> "Settings":
         if self.smtp_host and not self.mail_from:
             raise ValueError("FOLIOTEXT_MAIL_FROM is required when FOLIOTEXT_SMTP_HOST is set")
+        if self.bucket_address and not (
+            self.bucket_access_key_id and self.bucket_secret_access_key
+        ):
+            raise ValueError("FOLIOTEXT_BUCKET_ACCESS_KEY_ID and _SECRET_ACCESS_KEY are required")
         plans = REPOSITORY_ROOT / self.plans_file
         if self.paddle_api_key and not plans.is_file():
             raise ValueError(f"payments need a file with your plans: {plans}")

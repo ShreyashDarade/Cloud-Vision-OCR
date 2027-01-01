@@ -6,7 +6,8 @@ ENV UV_LINK_MODE=copy UV_COMPILE_BYTECODE=1
 COPY backend/pyproject.toml backend/uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
 COPY backend/ ./
-RUN uv sync --frozen --no-dev --no-editable
+# Runs from this folder, where the engine settings and database changes are too.
+RUN uv sync --frozen --no-dev
 
 FROM python:3.11-slim
 # bubblewrap gives uploaded files and engines a process without network or other files.

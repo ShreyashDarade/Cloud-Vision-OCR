@@ -15,7 +15,12 @@ from app.core.logging import get_logger
 from app.core.work_folder import work_folder
 from app.modules.accounts.models import User
 from app.modules.engines.contract import EngineFailure
-from app.modules.engines.engine import library_folder, library_python, open_engine
+from app.modules.engines.engine import (
+    fetch_models,
+    library_folder,
+    library_python,
+    open_engine,
+)
 from app.modules.engines.models import EnabledEngine, EngineInstall
 from app.modules.engines.registry import offered
 from app.modules.engines.settings import EngineSettings, LibraryRun, all_engines
@@ -108,6 +113,8 @@ def install_engine(payload: dict[str, str]) -> None:
         if all_engines()[engine_id].run.library:
             _update(engine_id, status="installing", step="Downloading from the official source")
             _install_library(engine_id)
+            _update(engine_id, status="installing", step="Downloading its models")
+            fetch_models(engine_id)
         _update(engine_id, status="installing", step="Checking that it starts")
         with work_folder() as folder, open_engine(engine_id, folder) as engine:
             version = engine.version

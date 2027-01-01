@@ -11,6 +11,7 @@ from datetime import timedelta
 from typing import Any
 from urllib.parse import urlsplit
 
+import httpx
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -30,6 +31,7 @@ from app.modules.engines.settings import EngineSettings, all_engines
 from app.modules.engines.web import WebEngine, address_of, google_account
 
 MOST_CONNECTIONS = 50
+OPENROUTER_KEYS = "https://openrouter.ai/api/v1/auth/keys"
 
 
 def _clean(engine: EngineSettings, given: dict[str, str]) -> dict[str, str]:
@@ -129,6 +131,20 @@ def create(
         accounts.record(session, user.id, "connection_created")
         accounts.request_mail(session, user.id, "connection_created")
     return connection
+
+
+def connect_openrouter(user: User, code: str, verifier: str, password: str) -> Connection:
+    # Checked first, so a wrong password does not use up the code.
+    accounts.require_password(user, password)
+    asked = {"code": code, "code_verifier": verifier, "code_challenge_method": "S256"}
+    try:
+        answer = httpx.post(OPENROUTER_KEYS, json=asked, timeout=30)
+        key = str(answer.json()["key"]) if answer.status_code == 200 else ""
+    except (httpx.HTTPError, ValueError, KeyError):
+        key = ""
+    if not key:
+        raise Invalid("sign_in_expired", "OpenRouter did not accept this sign-in. Start it again.")
+    return create(user, "openrouter", "OpenRouter", {"api_key": key}, password)
 
 
 def listed(session: Session, user_id: uuid.UUID) -> list[Connection]:

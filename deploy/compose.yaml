@@ -3,8 +3,9 @@
 name: foliotext
 
 x-backend: &backend
-  build: { context: .., dockerfile: deploy/backend.Dockerfile }
   image: foliotext-backend
+  # Built once, by the api service below.
+  pull_policy: never
   restart: unless-stopped
   environment: &settings
     FOLIOTEXT_DATABASE_URL: postgresql://foliotext:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@database:5432/foliotext
@@ -19,6 +20,8 @@ x-backend: &backend
     FOLIOTEXT_OPERATOR_NAME: ${FOLIOTEXT_OPERATOR_NAME:-}
     FOLIOTEXT_OPERATOR_CONTACT: ${FOLIOTEXT_OPERATOR_CONTACT:-}
     FOLIOTEXT_OPERATOR_COUNTRY: ${FOLIOTEXT_OPERATOR_COUNTRY:-}
+    FOLIOTEXT_MONTHLY_PAGES_PER_ACCOUNT: ${FOLIOTEXT_MONTHLY_PAGES_PER_ACCOUNT:-}
+    FOLIOTEXT_STORAGE_MB_PER_ACCOUNT: ${FOLIOTEXT_STORAGE_MB_PER_ACCOUNT:-}
   depends_on:
     migrate: { condition: service_completed_successfully }
   cap_drop: [ALL]
@@ -54,6 +57,7 @@ services:
 
   api:
     <<: *backend
+    build: { context: .., dockerfile: deploy/backend.Dockerfile }
     command: foliotext api
     volumes: [data:/data]
     healthcheck:

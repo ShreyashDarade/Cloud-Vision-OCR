@@ -65,6 +65,31 @@ docker compose -f deploy/compose.yaml logs api | grep "Setup code"
 Caddy gets the certificate. See [docs/operations.md](docs/operations.md) for backups, updates and
 opening a server to the public.
 
+## Use the models on your own computer
+
+When Foliotext runs on a server, your own computer can read pages for it with Ollama, LM Studio or
+another model server. On that computer, with uv installed:
+
+```
+uv tool install --python 3.11 --editable ./backend
+foliotext connect pair https://your-server CODE
+foliotext connect allow ollama
+foliotext connect run
+```
+
+The code comes from the website: **Engines**, then **Connect a computer**. This needs no database.
+
+## Use it from your own programs
+
+Every action is in the [API](web/app/(public)/developers/page.tsx), described on the website under
+**API**. For Python, LangChain, LlamaIndex and Haystack see [integrations](integrations/README.md).
+
+## Charge for it
+
+Payments are off. To turn them on, copy `plans.example.yaml` to `plans.yaml`, write your plans, and set
+`FOLIOTEXT_PADDLE_API_KEY`. `uv run foliotext payments` creates everything at Paddle and lists what is
+left for you to do.
+
 ## Where things are
 
 ```
@@ -72,7 +97,9 @@ backend/
   app/
     api/         addresses, errors, security headers
     core/        settings, database, queue, sandbox, storage, mail
-    modules/     accounts, documents, inspection, engines, connections, recognition, exports
+    modules/     accounts, documents, inspection, engines, connections, connectors, recognition,
+                 exports, billing
+    connector/   the part that runs on a person's own computer
     sandbox/     the only code that opens uploaded files
     worker/      background work
     main.py      the API program
@@ -80,6 +107,7 @@ backend/
   config/        every engine, described in settings
   database/      Liquibase changes, one file per table
 web/             the website and workspace
+integrations/    reading documents from Python, LangChain, LlamaIndex and Haystack
 deploy/          Docker files
 docs/            how it works, how to run it, where the engine facts come from
 ```
@@ -91,6 +119,8 @@ docs/            how it works, how to run it, where the engine facts come from
 | `uv run foliotext start` | Runs the API, the worker and the caller together |
 | `uv run foliotext api`, `worker`, `caller` | Runs one of them |
 | `uv run foliotext migrate` | Creates or updates the tables. `--undo 1` takes back the last change |
+| `uv run foliotext connect ...` | Lets a website use the models on this computer |
+| `uv run foliotext payments` | Sets up Paddle with your key and plans |
 | `uv run foliotext vault new-key` | Replaces the vault key and seals every stored key again |
 | `uv run foliotext lock-engine <id>` | Writes the exact versions of an engine's packages |
 | `uv run foliotext prove-engine <id> <page>` | Runs an engine on a real page and keeps the record |
@@ -102,7 +132,8 @@ docs/            how it works, how to run it, where the engine facts come from
 - On Windows, the process that opens files has time and memory limits but can still reach the
   network. Run a public server on Linux, where it cannot.
 - Google and Microsoft sign-in are not built yet. The buttons say "Coming soon".
-- No outside firm has audited this software.
+- No outside firm has audited this software. What it protects, and what it does not, is in
+  [docs/security.md](docs/security.md).
 
 ## Licence
 

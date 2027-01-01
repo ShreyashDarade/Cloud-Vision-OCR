@@ -821,6 +821,8 @@ export interface components {
             auto_delete_days: number | null;
             /** Default Engine */
             default_engine: string | null;
+            /** Payments */
+            payments: boolean;
             /**
              * Created At
              * Format: date-time

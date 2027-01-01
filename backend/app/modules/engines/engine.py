@@ -15,7 +15,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Protocol
 
-from PIL import Image
+from PIL import Image, ImageDraw
 
 from app.core.config import get_settings
 from app.core.sandbox import (
@@ -25,9 +25,16 @@ from app.core.sandbox import (
     has_strong_isolation,
     python_sandbox,
 )
+from app.core.work_folder import work_folder
 from app.modules.engines.answers import AnswerReader, pick
 from app.modules.engines.contract import EngineFailure, PageReading
 from app.modules.engines.languages import tesseract_names
+from app.modules.engines.model_files import (
+    are_unchanged,
+    load_record,
+    models_folder,
+    save_record,
+)
 from app.modules.engines.settings import EngineSettings, LibraryRun, ProgramRun, all_engines
 from app.modules.engines.web import WebEngine
 
@@ -56,6 +63,9 @@ def find_program(run: ProgramRun) -> str | None:
 PASSING_PROBLEM = re.compile(
     r"timed? ?out|too busy|overload|exhaust|try again|unavailable", re.IGNORECASE
 )
+
+
+FETCH_SECONDS = 1800
 
 
 class PageReader(Protocol):
@@ -173,7 +183,12 @@ def open_engine(
 
 
 def _library(
-    settings: EngineSettings, run: LibraryRun, folder: Path, languages: list[str]
+    settings: EngineSettings,
+    run: LibraryRun,
+    folder: Path,
+    languages: list[str],
+    *,
+    fetching: bool = False,
 ) -> tuple[Sandbox, dict[str, Any]]:
     if settings.needs.runs_code_from_models and not has_strong_isolation():
         raise EngineFailure(
@@ -182,7 +197,20 @@ def _library(
     python = library_python(settings.id)
     if not python.exists():
         raise EngineFailure("engine_missing", "This engine is not installed.")
-    models = library_folder(settings.id) / "models"
+    library = library_folder(settings.id)
+    if not fetching:
+        needed = languages if run.create.get("languages_as") else []
+        record = load_record(library)
+        if record is None or not set(needed) <= set(record.languages):
+            fetch_models(settings.id, needed)
+            record = load_record(library)
+        if record is None or not are_unchanged(library, record):
+            raise EngineFailure(
+                "engine_changed",
+                "A model file of this engine is not the one that was downloaded. "
+                "Turn the engine off and on again to fetch it anew.",
+            )
+    models = models_folder(library)
     models.mkdir(parents=True, exist_ok=True)
     homes = (
         "HF_HOME",
@@ -190,13 +218,23 @@ def _library(
         "ONNXTR_CACHE_DIR",
         "PADDLE_PDX_CACHE_HOME",
         "EASYOCR_MODULE_PATH",
+        "DOCTR_CACHE_DIR",
+        "MODELSCOPE_CACHE",
+        "TORCH_HOME",
     )
+    environment = {name: str(models) for name in homes}
+    environment |= {"DO_NOT_TRACK": "true", "HF_HUB_DISABLE_TELEMETRY": "1"}
+    environment["HF_HUB_DISABLE_SYMLINKS_WARNING"] = "1"
+    if not fetching:
+        environment |= {"HF_HUB_OFFLINE": "1", "PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK": "True"}
     sandbox = Sandbox(
         [str(python), "-I", str(LIBRARY_HOST)],
         folder=folder,
-        readable=[library_folder(settings.id)],
+        readable=[library],
+        writable=[models] if fetching else [],
+        network=fetching,
         memory_mb=settings.needs.memory_mb,
-        environment={name: str(models) for name in homes},
+        environment=environment,
     )
     return sandbox, {
         "create": run.create,
@@ -204,6 +242,29 @@ def _library(
         "version_of": run.version_of,
         "languages": languages,
     }
+
+
+def fetch_models(engine_id: str, languages: list[str] | None = None) -> None:
+    """Start the engine once with a network and read a made-up page, so it gets all it needs."""
+    settings = all_engines()[engine_id]
+    run = settings.run.library
+    if run is None:
+        return
+    with work_folder() as folder:
+        page = folder / "page.png"
+        picture = Image.new("RGB", (1000, 400), "white")
+        ImageDraw.Draw(picture).text((60, 120), "Foliotext 2027", fill="black", font_size=96)
+        picture.save(page)
+        sandbox, start = _library(settings, run, folder, languages or [], fetching=True)
+        with sandbox:
+            try:
+                sandbox.call("start", seconds=FETCH_SECONDS, **start)
+                sandbox.call("read", seconds=FETCH_SECONDS, image=str(page))
+            except (SandboxFailed, SandboxRefused):
+                raise EngineFailure(
+                    "models_missing", "The engine's models could not be downloaded."
+                ) from None
+    save_record(library_folder(engine_id), languages or [])
 
 
 def _program(run: ProgramRun, folder: Path) -> Sandbox:

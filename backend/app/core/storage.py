@@ -1,14 +1,21 @@
 """Where documents and page images are kept."""
 
+import hashlib
+import html
 import io
 import os
+import re
 import shutil
 import tempfile
 from collections.abc import Iterator
 from functools import lru_cache
 from pathlib import Path
 from typing import BinaryIO, Protocol
+from urllib.parse import quote
 
+import httpx
+
+from app.core.amazon import sign_for_amazon
 from app.core.config import get_settings
 
 
@@ -74,6 +81,62 @@ class FolderStorage:
             path.unlink(missing_ok=True)
 
 
+class BucketStorage:
+    """A bucket at Amazon S3, or at anything that speaks the same language: MinIO, R2 and others.
+
+    Needed only when several servers share the work, because each must see the same files.
+    """
+
+    def __init__(self, address: str, secret: dict[str, str]) -> None:
+        self.address, self.secret = address.rstrip("/"), secret
+        self.client = httpx.Client(timeout=300, trust_env=False)
+
+    def _ask(
+        self, method: str, key: str = "", content: bytes = b"", query: str = ""
+    ) -> httpx.Response:
+        if ".." in key.split("/"):
+            raise ValueError("storage key leaves the storage folder")
+        url = f"{self.address}/{quote(key, safe='/')}" + (f"?{query}" if query else "")
+        headers = {"x-amz-content-sha256": hashlib.sha256(content).hexdigest()}
+        headers |= sign_for_amazon(method, url, content, headers, self.secret, "s3")
+        answer = self.client.request(method, url, headers=headers, content=content or None)
+        if answer.status_code == 404:
+            raise FileNotFoundError(key)
+        answer.raise_for_status()
+        return answer
+
+    def put(self, key: str, source: Path) -> None:
+        self.put_bytes(key, source.read_bytes())
+
+    def put_stream(self, key: str, content: BinaryIO) -> None:
+        self.put_bytes(key, content.read())
+
+    def put_bytes(self, key: str, content: bytes) -> None:
+        self._ask("PUT", key, content)
+
+    def open(self, key: str) -> BinaryIO:
+        return io.BytesIO(self._ask("GET", key).content)
+
+    def fetch(self, key: str, target: Path) -> None:
+        target.write_bytes(self._ask("GET", key).content)
+
+    def size(self, key: str) -> int:
+        return int(self._ask("HEAD", key).headers["content-length"])
+
+    def delete_prefix(self, prefix: str) -> None:
+        # The folder itself, never another one whose name only starts the same.
+        for start in (prefix, f"{prefix.rstrip('/')}/"):
+            while keys := self._keys(start, exact=not start.endswith("/")):
+                for key in keys:
+                    self._ask("DELETE", key)
+
+    def _keys(self, prefix: str, *, exact: bool) -> list[str]:
+        query = f"list-type=2&max-keys=1000&prefix={quote(prefix, safe='')}"
+        found = re.findall(r"<Key>([^<]*)</Key>", self._ask("GET", query=query).text)
+        keys = [html.unescape(key) for key in found]
+        return [key for key in keys if key == prefix] if exact else keys
+
+
 def in_pieces(file: BinaryIO, size: int = 256 * 1024) -> Iterator[bytes]:
     """Going through a file directly would split it at every line break."""
     with file:
@@ -83,4 +146,13 @@ def in_pieces(file: BinaryIO, size: int = 256 * 1024) -> Iterator[bytes]:
 
 @lru_cache
 def get_storage() -> Storage:
-    return FolderStorage(get_settings().files_folder)
+    settings = get_settings()
+    if settings.bucket_address is None:
+        return FolderStorage(settings.files_folder)
+    assert settings.bucket_access_key_id and settings.bucket_secret_access_key  # noqa: S101
+    secret = {
+        "region": settings.bucket_region,
+        "access_key_id": settings.bucket_access_key_id,
+        "secret_access_key": settings.bucket_secret_access_key.get_secret_value(),
+    }
+    return BucketStorage(settings.bucket_address, secret)

@@ -1,6 +1,6 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Computers } from "@/components/computers";
 import { Dialog } from "@/components/dialog";
@@ -20,6 +20,7 @@ const GROUPS: { group: Engine["group"]; title: string; text: string }[] = [
 
 export default function Engines() {
   const welcome = useSearchParams().has("welcome");
+  const openRouterCode = useSearchParams().get("code");
   const { account, refresh: refreshAccount } = useAccount();
   const { data: engines } = useResource<Engine[]>("/engines");
   const { data: mine, refresh } = useResource<EngineStatus[]>("/engines/mine", (list) => (list.some((item) => ["waiting", "installing"].includes(item.status)) ? 1500 : null));
@@ -119,8 +120,44 @@ export default function Engines() {
         </Dialog>
       )}
       {connecting && <Connect engine={connecting} onClose={() => setConnecting(null)} onDone={() => { setConnecting(null); refreshConnections(); }} />}
+      {openRouterCode && <FinishOpenRouter code={openRouterCode} onDone={refreshConnections} />}
       {managing && <Manage connection={managing} onClose={() => setManaging(null)} onDone={() => { setManaging(null); refreshConnections(); }} />}
     </>
+  );
+}
+
+const VERIFIER = "foliotext-openrouter";
+
+/** OpenRouter's own sign-in. The secret half stays in this tab, so a stolen code is of no use. */
+async function signInAtOpenRouter() {
+  const encode = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=/g, "");
+  const verifier = encode(crypto.getRandomValues(new Uint8Array(48)));
+  const challenge = encode(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
+  window.sessionStorage.setItem(VERIFIER, verifier);
+  const asked = new URLSearchParams({ callback_url: `${window.location.origin}/my-engines`, code_challenge: challenge, code_challenge_method: "S256" });
+  window.location.assign(`https://openrouter.ai/auth?${asked}`);
+}
+
+function FinishOpenRouter({ code, onDone }: { code: string; onDone: () => void }) {
+  const router = useRouter();
+  const close = () => {
+    window.sessionStorage.removeItem(VERIFIER);
+    router.replace("/my-engines");
+  };
+  const { form, onSubmit, busy, fields, problem } = useSend(async (values) => {
+    await api("/connections/openrouter", { body: { code, verifier: window.sessionStorage.getItem(VERIFIER) ?? "", ...values } });
+    close();
+    onDone();
+  });
+  return (
+    <Dialog title="Finish connecting OpenRouter" onClose={close}>
+      <form ref={form} onSubmit={onSubmit} noValidate>
+        {(problem ?? fields.verifier) && <Notice>{problem ?? "This sign-in was started in another tab. Start it again."}</Notice>}
+        <p>You signed in at OpenRouter. Enter your Foliotext password to save the connection.</p>
+        <Field label="Your Foliotext password" name="current_password" type="password" autoComplete="current-password" required error={fields.current_password} />
+        <div className="row-end"><button className="b" type="button" onClick={close}>Cancel</button><Submit busy={busy}>Connect</Submit></div>
+      </form>
+    </Dialog>
   );
 }
 
@@ -134,6 +171,7 @@ function Connect({ engine, onClose, onDone }: { engine: Engine; onClose: () => v
       <form ref={form} onSubmit={onSubmit} noValidate autoComplete="off">
         {problem && <Notice>{problem}</Notice>}
         {engine.terms?.note && <p className={styles.note}>{engine.terms.note}</p>}
+        {engine.id === "openrouter" && <p><button className="b main" type="button" onClick={signInAtOpenRouter}>Sign in at OpenRouter</button> No key to copy. Or paste a key below.</p>}
         <p className={styles.note}>Pages you send: kept {engine.data.kept.charAt(0).toLowerCase() + engine.data.kept.slice(1)} Training: {engine.data.training}</p>
         <Field label="Name for this connection" name="label" required maxLength={100} defaultValue={engine.name} error={fields.label} />
         {engine.credentials.map((item) =>

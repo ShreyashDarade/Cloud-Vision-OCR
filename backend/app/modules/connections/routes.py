@@ -78,6 +78,22 @@ def create_connection(new: NewConnection, who: SignedIn) -> ConnectionView:
     )
 
 
+class FromOpenRouter(BaseModel):
+    """What OpenRouter's page sent back, with the secret half that stayed in the browser."""
+
+    code: str = Field(min_length=1, max_length=500)
+    verifier: str = Field(pattern=r"^[A-Za-z0-9._~-]{43,128}$")
+    current_password: Secret
+
+
+@router.post("/openrouter", status_code=201)
+def connect_openrouter(given: FromOpenRouter, who: SignedIn) -> ConnectionView:
+    """Connect without copying a key. The new key never passes through the browser."""
+    return view(
+        service.connect_openrouter(who.user, given.code, given.verifier, given.current_password)
+    )
+
+
 @router.patch("/{connection_id}")
 def change_connection(
     connection_id: uuid.UUID, changes: ChangeConnection, who: SignedIn

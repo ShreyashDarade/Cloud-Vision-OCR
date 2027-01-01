@@ -15,6 +15,7 @@ Browser or program
                                               |
                                               v
                                    Google, OpenAI, Ollama ...
+                                 or a paired computer
 ```
 
 ## Programs
@@ -46,6 +47,21 @@ understand the answer. There are three ways to run something: a Python `library`
 `program` on the computer, or a `web` address. Adding an engine means adding an entry and recording a
 real run.
 
+A library's models are fetched when it is installed, with a network but without any document. Their
+fingerprints are kept, and from then on the engine reads offline.
+
+## A person's own computer
+
+`foliotext connect` runs on that computer and uses the same engines and settings files. It asks the
+website for pages, reads them with a model server there, and sends back that server's own answer.
+Its engines are ordinary connections, so limits, choices and removal work the same. While the computer
+is off, documents wait for up to a day.
+
+## Payments
+
+`app/modules/billing` is used only when the operator gives a Paddle key. It creates what is missing at
+Paddle, and one function, fed by signed events, changes what an account may use.
+
 ## Stored keys
 
 Each key is encrypted with its own AES-256-GCM key, which is sealed to the vault's X25519 public key.
@@ -54,6 +70,8 @@ method. Changing any of them in the database makes the key unreadable. Every ope
 
 Someone who takes over the API cannot read stored keys. They could start work with them, up to each
 connection's monthly cap, and could catch new keys as they are typed in.
+
+More in [security.md](security.md) and [pages.md](pages.md).
 
 ## When it grows
 
