@@ -242,3 +242,124 @@ azure_openai:
       address: "https://{resource}.openai.azure.com/openai/v1"
       headers: { api-key: "{api_key}" }
   answer: *chat_answer
+
+cloudflare:
+  name: Cloudflare Workers AI
+  maker: Cloudflare
+  summary: Open vision models with a daily free allowance.
+  terms: { url: "https://www.cloudflare.com/service-specific-terms-developer-platform/" }
+  abilities: *sees
+  input: *size
+  data: { kept: "Not kept.", training: "Not used for training." }
+  price: "10,000 neurons a day free, which is hundreds of pages with a small model"
+  links: { Create a token: "https://dash.cloudflare.com/?to=/:account/workers-ai", Models: "https://developers.cloudflare.com/workers-ai/models/" }
+  credentials:
+    - { name: account, label: Account ID, secret: false, pattern: "^[0-9a-f]{32}$" }
+    - { name: api_key, label: Workers AI token }
+  suggested_models: ["@cf/google/gemma-4-26b-a4b-it", "@cf/qwen/qwen3.8-27b", "@cf/mistralai/mistral-small-3.1-24b-instruct"]
+  run:
+    web:
+      <<: *chat
+      address: "https://api.cloudflare.com/client/v4/accounts/{account}/ai/v1"
+      headers: *bearer
+      check: { address: "https://api.cloudflare.com/client/v4", path: /user/tokens/verify }
+      models: { address: "https://api.cloudflare.com/client/v4/accounts/{account}/ai", path: "/models/search?per_page=100", from: result.*, id: name, name_contains: [gemma-4, qwen3.8, mistral-small-3.1, vision] }
+  answer: *chat_answer
+
+nvidia:
+  name: NVIDIA API Catalog
+  maker: NVIDIA
+  summary: Open vision models to try for free. For testing only, not for real documents.
+  terms: { url: "https://assets.ngc.nvidia.com/products/api-catalog/legal/NVIDIA%20API%20Trial%20Terms%20of%20Service.pdf", note: "NVIDIA allows testing only, asks you not to send personal or confidential pages, and uses what you send to improve its models." }
+  abilities: *sees
+  input: *size
+  data: { kept: "Not stated in the pages we read.", training: "Yes. Do not send private pages." }
+  price: "Free for testing"
+  links: { API keys: "https://build.nvidia.com/settings" }
+  credentials: *key
+  suggested_models: [google/gemma-3-12b-it, nvidia/nemotron-3-nano-omni-30b-a3b-reasoning]
+  run:
+    web:
+      <<: *chat
+      address: https://integrate.api.nvidia.com/v1
+      headers: *bearer
+      # Its list of models answers without a key, so the smallest real question is asked.
+      check: { method: POST, path: /chat/completions, body: { model: google/gemma-3-12b-it, max_tokens: 1, messages: [{ role: user, content: Hi }] } }
+      models: { path: /models, from: data.*, id: id, name_contains: [gemma-3, omni, -vl, vision] }
+  answer: *chat_answer
+
+xai:
+  name: Grok
+  maker: xAI
+  summary: The Grok vision models, with your own API key.
+  terms: { url: "https://x.ai/legal/terms-of-service-enterprise" }
+  abilities: *sees
+  input: { dpi: 200, longest_side: 3000, most_bytes: 18000000 }
+  data: { kept: "Up to 30 days, to check for abuse.", training: "Not without your permission." }
+  links: { API keys: "https://console.x.ai" }
+  credentials: *key
+  suggested_models: [grok-4.3, grok-4.7]
+  run:
+    web:
+      address: https://api.grok.com/v1
+      headers: *bearer
+      check: { path: /models }
+      models: { path: /language-models, from: models.*, id: id, includes: { at: input_modalities, value: image } }
+      request:
+        method: POST
+        path: /responses
+        body:
+          model: "{model}"
+          store: false
+          input: [{ role: user, content: [{ type: input_image, image_url: "data:{media_type};base64,{image}", detail: high }, { type: input_text, text: "{instruction}" }] }]
+  answer: { whole_text: output.*.content.*.text, stopped: status, finished_when: [completed], usage: { input_tokens: usage.input_tokens, output_tokens: usage.output_tokens } }
+
+bedrock:
+  name: Amazon Bedrock
+  maker: Amazon Web Services
+  summary: Claude, Nova, Llama and other vision models in your own AWS account.
+  terms: { url: "https://aws.amazon.com/service-terms/" }
+  abilities: *sees
+  input: { dpi: 190, longest_side: 7900, most_bytes: 3600000 }
+  data: { kept: "Depends on your AWS account and the model.", training: "Not used for training." }
+  links: { API keys: "https://console.aws.amazon.com/bedrock/home#/api-keys", Models: "https://docs.aws.amazon.com/bedrock/latest/userguide/models-supported.html" }
+  credentials:
+    - { name: region, label: Region, secret: false, pattern: "^[a-z]{2}(-[a-z]+)+-[0-9]$", placeholder: us-east-1 }
+    - { name: api_key, label: Bedrock API key }
+  run:
+    web:
+      address: "https://bedrock-runtime.{region}.amazonaws.com"
+      headers: *bearer
+      check: { address: "https://bedrock.{region}.amazonaws.com", path: "/foundation-models?byOutputModality=TEXT" }
+      models: { address: "https://bedrock.{region}.amazonaws.com", path: "/foundation-models?byOutputModality=TEXT", from: modelSummaries.*, id: modelId, name: modelName, includes: { at: inputModalities, value: IMAGE } }
+      request:
+        method: POST
+        path: "/model/{model_in_path}/converse"
+        body:
+          messages: [{ role: user, content: [{ image: { format: "{image_kind}", source: { bytes: "{image}" } } }, { text: "{instruction}" }] }]
+          inferenceConfig: { maxTokens: 8192 }
+  answer: { whole_text: output.message.content.*.text, stopped: stopReason, finished_when: [end_turn, stop_sequence], usage: { input_tokens: usage.inputTokens, output_tokens: usage.outputTokens } }
+
+vertex:
+  name: Vertex AI
+  maker: Google
+  summary: Gemini models in your own Google Cloud project.
+  terms: { url: "https://cloud.google.com/terms" }
+  abilities: *sees
+  input: { dpi: 200, longest_side: 3072, most_bytes: 14000000 }
+  data: { kept: "See Google Cloud's terms.", training: "Not without your permission." }
+  links: { Service accounts: "https://console.cloud.google.com/iam-admin/serviceaccounts", Prices: "https://cloud.google.com/vertex-ai/generative-ai/pricing" }
+  credentials:
+    - { name: project, label: Project ID, secret: false, pattern: "^[a-z0-9:.-]{4,60}$" }
+    - { name: service_account, label: Service account key, kind: json, help: "The JSON file of a service account with the role Vertex AI User." }
+  suggested_models: [gemini-3.8-flash, gemini-3.5-flash-lite]
+  run:
+    web:
+      sign_in: google_service_account
+      address: "https://aiplatform.googleapis.com/v1/projects/{project}/locations/global"
+      headers: { Authorization: "Bearer {token}" }
+      request:
+        method: POST
+        path: "/publishers/google/models/{model}:generateContent"
+        body: { contents: [{ role: user, parts: [{ inlineData: { mimeType: "{media_type}", data: "{image}" } }, { text: "{instruction}" }] }], generationConfig: { maxOutputTokens: 8192 } }
+  answer: { whole_text: candidates.0.content.parts.*.text, stopped: candidates.0.finishReason, finished_when: [STOP], usage: { input_tokens: usageMetadata.promptTokenCount, output_tokens: usageMetadata.candidatesTokenCount } }

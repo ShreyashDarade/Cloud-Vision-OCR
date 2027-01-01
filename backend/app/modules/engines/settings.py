@@ -113,8 +113,10 @@ class WebRun(Strict):
 
     address: str
     headers: dict[str, str] = Field(default_factory=dict)
-    sign_in: Literal["google_service_account", "amazon"] | None = None
+    sign_in: Literal["google_service_account", "amazon", "basic"] | None = None
     service: str | None = None
+    scope: str | None = None
+    upload: dict[str, Any] | None = None
     request: dict[str, Any]
     check: dict[str, Any] | None = None
     models: dict[str, Any] | None = None

@@ -13,7 +13,7 @@ import sys
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 from PIL import Image
 
@@ -58,6 +58,13 @@ PASSING_PROBLEM = re.compile(
 )
 
 
+class PageReader(Protocol):
+    """Anything that answers a page over a network: a provider, or a paired computer."""
+
+    def read(self, image: bytes, media_type: str, model: str | None, languages: list[str]) -> Any:
+        """The service's own answer, before its parts are picked out."""
+
+
 class Engine:
     """An engine that is loaded and ready, for as long as one document needs it."""
 
@@ -66,7 +73,7 @@ class Engine:
         self.version = version
         self.model: str | None = None
         self.sandbox: Sandbox | None = None
-        self.web: WebEngine | None = None
+        self.web: PageReader | None = None
         self.languages: list[str] = []
         self.finds_direction = False
 

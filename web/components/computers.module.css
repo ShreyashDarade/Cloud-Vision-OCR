@@ -1,0 +1,8 @@
+.computers { display: grid; gap: 12px; padding: 20px 24px; }
+.head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; }
+.head p { margin: 0; max-width: 52ch; color: var(--p-muted); }
+.computer { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; gap: 8px 16px; padding-top: 12px; border-top: 1px solid var(--p-line); }
+.computer strong { font-weight: 500; overflow-wrap: anywhere; }
+.computer span:not([class]) { color: var(--p-muted); font-size: 14px; }
+.commands { overflow-x: auto; margin: 16px 0; padding: 16px; border-radius: 10px; background: #14110f; color: #ffc27a; font: 400 14px/1.8 var(--font-mono); }
+@media (max-width: 639px) { .computer { grid-template-columns: minmax(0, 1fr) auto; } }

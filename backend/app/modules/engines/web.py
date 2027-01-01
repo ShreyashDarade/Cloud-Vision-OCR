@@ -9,14 +9,13 @@ import re
 import time
 from collections.abc import Callable
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 import httpcore
 import httpx
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding
 
-from app.core.config import get_settings
 from app.core.exceptions import Invalid
 from app.core.safe_network import CheckedNetwork
 from app.modules.engines.answers import pick
@@ -48,6 +47,11 @@ def fill(template: Any, values: dict[str, Any]) -> Any:
     return re.sub(r"\{(\w+)\}", lambda m: str(values.get(m[1], m[0])), template)
 
 
+class ComplaintAboutPage(Exception):
+    """Services without a free check are asked about no page at all. When they complain about the
+    page, they have already accepted the key."""
+
+
 class WebEngine:
     """One connection to one service. It can reach only the address it was sealed with."""
 
@@ -59,7 +63,8 @@ class WebEngine:
         self.secret = dict(secret)
         self.address = address_of(engine, secret)
         self.host = urlsplit(self.address).netloc
-        private = allow_private and engine.own_server and get_settings().mode == "private"
+        self.fine_if = ""
+        private = allow_private and engine.own_server
         transport = httpx.HTTPTransport(trust_env=False)
         transport._pool = httpcore.ConnectionPool(
             ssl_context=httpx.create_ssl_context(),
@@ -82,13 +87,26 @@ class WebEngine:
         if self.web.sign_in == "google_service_account":
             self._google_token()
         elif self.web.check:
-            self._send("GET", self.web.check["path"], address=self.web.check.get("address"))
+            ask = self.web.check
+            self.fine_if = ask.get("fine_if", "")
+            try:
+                self._send(
+                    ask.get("method", "GET"),
+                    ask["path"],
+                    body=ask.get("body"),
+                    form=ask.get("form"),
+                    address=ask.get("address"),
+                )
+            except ComplaintAboutPage:
+                pass
+            finally:
+                self.fine_if = ""
 
     def models(self) -> list[dict[str, str]]:
         rules = self.web.models
         if not rules:
             return []
-        answer = self._send("GET", rules["path"])
+        answer = self._send("GET", rules["path"], address=rules.get("address"))
         found = []
         for item in pick(answer, rules["from"]) or []:
             name = str(pick(item, rules["id"]) or "")
@@ -109,21 +127,31 @@ class WebEngine:
         return sorted(found, key=lambda model: model["name"].lower())[:1000]
 
     def read(self, image: bytes, media_type: str, model: str | None, languages: list[str]) -> Any:
-        values = {
+        values: dict[str, Any] = {
+            **self.secret,
             "image": base64.b64encode(image).decode(),
+            "image_bytes": image,
+            "image_kind": media_type.removeprefix("image/"),
             "media_type": media_type,
             "model": model or "",
+            "model_in_path": quote(model or "", safe=""),
             "instruction": INSTRUCTION,
             "languages": languages or None,
         }
         request = self.web.request
         if model and not re.fullmatch(r"[\w.:/@+ -]{1,200}", model):
             raise EngineFailure("model_wrong", "That model name is not valid.")
+        if upload := self.web.upload:
+            # Some services take the page first and give it a name to ask about.
+            sent = self._send("POST", upload["path"], files=fill(upload["files"], values))
+            values["upload"] = pick(sent, upload["name_at"])
         answer = self._send(
             request["method"],
             fill(request["path"], values),
             body=fill(request["body"], values) if "body" in request else None,
             form=fill(request["form"], values) if "form" in request else None,
+            files=fill(request["files"], values) if "files" in request else None,
+            waits=True,
         )
         return answer
 
@@ -136,16 +164,19 @@ class WebEngine:
         *,
         body: Any = None,
         form: dict[str, str] | None = None,
+        files: dict[str, bytes] | None = None,
         address: str | None = None,
+        waits: bool = False,
     ) -> Any:
-        url = (address or self.address).rstrip("/") + path
+        base = str(fill(address, self.secret)) if address else self.address
+        url = base.rstrip("/") + str(fill(path, self.secret))
         content = json.dumps(body).encode() if body is not None else None
         headers = self._headers(method, url, content)
         if content is not None:
             headers.setdefault("Content-Type", "application/json")
-        answer, data = self._exchange(method, url, headers, content, form)
-        if self.web.wait_for and method == "POST":
-            return self._wait(answer)
+        answer, data = self._exchange(method, url, headers, content, form, files)
+        if self.web.wait_for and waits:
+            return self._wait(answer, data)
         return data
 
     def _exchange(
@@ -155,11 +186,17 @@ class WebEngine:
         headers: dict[str, str],
         content: bytes | None = None,
         form: dict[str, str] | None = None,
+        files: dict[str, bytes] | None = None,
     ) -> tuple[httpx.Response, Any]:
         name = self.engine.name
         try:
             with self.client.stream(
-                method, url, headers=headers, content=content, data=form
+                method,
+                url,
+                headers=headers,
+                content=content,
+                data=form,
+                files={name: ("page", part) for name, part in files.items()} if files else None,
             ) as answer:
                 raw = b""
                 for part in answer.iter_bytes():
@@ -187,6 +224,9 @@ class WebEngine:
 
     def _headers(self, method: str, url: str, content: bytes | None) -> dict[str, str]:
         values: dict[str, Any] = dict(self.secret)
+        if self.web.sign_in == "basic":
+            pair = f"{self.secret['api_key']}:"
+            values["basic"] = base64.b64encode(pair.encode()).decode()
         if self.web.sign_in == "google_service_account":
             values["token"] = self._google_token()
         headers = {
@@ -201,27 +241,39 @@ class WebEngine:
             )
         return headers
 
-    def _wait(self, first: httpx.Response) -> Any:
+    def _wait(self, first: httpx.Response, started: Any) -> Any:
         """Some services answer "come back later" with an address to ask."""
         rules = self.web.wait_for
         assert rules  # noqa: S101
-        where = first.headers.get(rules["header"], "")
-        parts = urlsplit(where)
-        # The key goes with this request, so the address must be the one we already trust.
-        if parts.scheme != "https" or parts.netloc != self.host:
-            raise EngineFailure("answer_unreadable", f"{self.engine.name} sent a strange address.")
+        if "header" in rules:
+            where = self._trusted(first.headers.get(rules["header"], ""))
+        else:
+            job = str(pick(started, rules["id_at"]) or "")
+            if not re.fullmatch(r"[\w.:-]{1,200}", job):
+                raise EngineFailure("answer_unreadable", f"{self.engine.name} gave no job number.")
+            where = self.address + str(fill(rules["path"], {**self.secret, "job": job}))
         until = time.monotonic() + self.engine.seconds
         while time.monotonic() < until:
             time.sleep(2)
             _, data = self._exchange("GET", where, self._headers("GET", where, None))
             state = pick(data, rules["state"])
             if state in rules["done"]:
-                return data
+                if "result_address_at" not in rules:
+                    return data
+                result = self._trusted(str(pick(data, rules["result_address_at"]) or ""))
+                return self._exchange("GET", result, self._headers("GET", result, None))[1]
             if state in rules["failed"]:
                 raise EngineFailure(
                     "provider_refused", f"{self.engine.name} could not read this page."
                 )
         raise EngineFailure("provider_slow", f"{self.engine.name} took too long.", temporary=True)
+
+    def _trusted(self, address: str) -> str:
+        """The key goes with the next request, so it may only go to the host we already use."""
+        parts = urlsplit(address)
+        if parts.scheme != "https" or parts.netloc != self.host:
+            raise EngineFailure("answer_unreadable", f"{self.engine.name} sent a strange address.")
+        return address
 
     def _problem(self, answer: httpx.Response, raw: bytes) -> EngineFailure:
         """What went wrong, without repeating anything private the service sent back."""
@@ -229,7 +281,16 @@ class WebEngine:
         wait = answer.headers.get("retry-after", "")
         after = float(wait) if re.fullmatch(r"\d{1,4}(\.\d+)?", wait) else None
         text = raw[:4000].decode("utf-8", "replace").lower()
-        if status in (401, 403) or "unrecognizedclient" in text or "invalidsignature" in text:
+        if self.fine_if and self.fine_if.lower() in text:
+            raise ComplaintAboutPage
+        refused = (
+            "unrecognizedclient",
+            "invalidsignature",
+            "invalid_grant",
+            "incorrect api key",
+            "invalid format for authorization",
+        )
+        if status in (401, 403) or any(sign in text for sign in refused):
             return EngineFailure("credentials_refused", f"{name} did not accept your credentials.")
         if status == 402 or "insufficient_quota" in text or "credit balance" in text:
             return EngineFailure(
@@ -266,7 +327,7 @@ class WebEngine:
             "aud": GOOGLE_TOKEN_ADDRESS,
             "iat": now,
             "exp": now + 3600,
-            "scope": "https://www.googleapis.com/auth/cloud-vision",
+            "scope": self.web.scope or "https://www.googleapis.com/auth/cloud-platform",
         }
         header = {"alg": "RS256", "typ": "JWT"}
         unsigned = b".".join(_base64(json.dumps(part).encode()) for part in (header, claims))

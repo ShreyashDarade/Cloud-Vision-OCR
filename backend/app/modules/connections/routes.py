@@ -42,6 +42,7 @@ class ConnectionView(BaseModel, from_attributes=True):
     checked_at: datetime | None
     monthly_page_cap: int | None
     models: list[ModelView]
+    connector_id: uuid.UUID | None
     created_at: datetime
 
 
@@ -58,6 +59,7 @@ def view(row: Connection) -> ConnectionView:
         checked_at=row.checked_at,
         monthly_page_cap=row.monthly_page_cap,
         models=[ModelView.model_validate(model) for model in row.models or []],
+        connector_id=row.connector_id,
         created_at=row.created_at,
     )
 

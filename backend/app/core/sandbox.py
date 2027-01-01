@@ -66,7 +66,9 @@ class Sandbox:
 
     def __enter__(self) -> Self:
         environment = {"PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1", **self.environment}
-        environment |= {name: str(self.folder) for name in ("TEMP", "TMP", "TMPDIR", "HOME")}
+        # Libraries ask for a home folder. They get the work folder, never the real one.
+        homes = ("TEMP", "TMP", "TMPDIR", "HOME", "USERPROFILE")
+        environment |= {name: str(self.folder) for name in homes}
         for name in ("SYSTEMROOT", "WINDIR"):
             if name in os.environ:
                 environment[name] = os.environ[name]

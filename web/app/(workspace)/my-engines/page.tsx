@@ -2,6 +2,7 @@
 
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { Computers } from "@/components/computers";
 import { Dialog } from "@/components/dialog";
 import { Field, Notice, Submit, useSend } from "@/components/form";
 import { useAccount } from "@/components/workspace-shell";
@@ -97,6 +98,7 @@ export default function Engines() {
                     </article>
                   );
                 })}
+                {group === "own" && <Computers onChange={refreshConnections} />}
               </div>
             </section>
           );
@@ -173,11 +175,15 @@ function Manage({ connection, onClose, onDone }: { connection: Connection; onClo
         <Field label="Name" name="label" required maxLength={100} defaultValue={connection.label} error={fields.label} />
         <Field label="Most pages a month" name="cap" type="number" min={1} defaultValue={connection.monthly_page_cap ?? ""} error={fields.monthly_page_cap} hint="Foliotext stops sending pages when this is reached. Leave empty for no limit." />
         <div className="row-end">
-          <button className="b danger" type="button" onClick={() => act(() => api(`/connections/${connection.id}`, { method: "DELETE" }))}>Remove</button>
-          <button className="b" type="button" onClick={() => act(() => api(`/connections/${connection.id}/check`, { method: "POST" }))}>Check again</button>
+          {!connection.connector_id && (
+            <>
+              <button className="b danger" type="button" onClick={() => act(() => api(`/connections/${connection.id}`, { method: "DELETE" }))}>Remove</button>
+              <button className="b" type="button" onClick={() => act(() => api(`/connections/${connection.id}/check`, { method: "POST" }))}>Check again</button>
+            </>
+          )}
           <Submit busy={busy}>Save</Submit>
         </div>
-        <p className={styles.note}>After removing it here, delete the key at {connection.engine_name} as well.</p>
+        <p className={styles.note}>{connection.connector_id ? "This engine runs on a paired computer. Change what it allows there." : `After removing it here, delete the key at ${connection.engine_name} as well.`}</p>
       </form>
     </Dialog>
   );

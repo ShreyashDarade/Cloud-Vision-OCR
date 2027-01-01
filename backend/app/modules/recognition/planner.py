@@ -11,6 +11,7 @@ from app.core.database import now
 from app.core.exceptions import Conflict, Invalid, NotAllowed, TooMany
 from app.modules.accounts.models import User
 from app.modules.connections import service as connections
+from app.modules.connections.models import Connection
 from app.modules.documents.models import Document
 from app.modules.engines import service as engines
 from app.modules.engines.contract import EngineFailure
@@ -110,9 +111,12 @@ def _check_choice(
         raise Invalid("model_needed", f"Choose a {engine.model_label.lower()}.")
 
 
-def reading_job(run: Run) -> str:
-    """Only the caller process takes jobs that need somebody's key."""
-    return "read_with_provider" if run.connection_id else "read_document"
+def reading_job(session: Session, run: Run) -> str:
+    """Only the caller process takes jobs that need somebody's key or computer."""
+    if run.connection_id is None:
+        return "read_document"
+    connection = session.get(Connection, run.connection_id)
+    return "read_with_computer" if connection and connection.connector_id else "read_with_provider"
 
 
 def read_again(
@@ -125,7 +129,7 @@ def read_again(
     if document.status != "ready":
         raise Conflict("document_not_ready", "Wait until this document has been inspected.")
     run = start_run(session, user, document, new, allowed=allowed)
-    jobs.enqueue(session, reading_job(run), {"run_id": str(run.id)}, user_id=user.id)
+    jobs.enqueue(session, reading_job(session, run), {"run_id": str(run.id)}, user_id=user.id)
     return run
 
 

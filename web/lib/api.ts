@@ -1,6 +1,8 @@
 import type { components } from "./api-types";
 
 type Schemas = components["schemas"];
+export type Computer = Schemas["ConnectorView"];
+export type PairingCode = Schemas["Code"];
 export type Account = Schemas["AccountView"];
 export type DocumentDetail = Schemas["DocumentDetail"];
 export type DocumentList = Schemas["DocumentList"];

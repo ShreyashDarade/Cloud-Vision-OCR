@@ -36,6 +36,7 @@ google_vision:
   run:
     web:
       sign_in: google_service_account
+      scope: https://www.googleapis.com/auth/cloud-vision
       address: https://vision.googleapis.com/v1
       headers: { Authorization: "Bearer {token}" }
       request:
@@ -99,6 +100,7 @@ textract:
       service: textract
       address: "https://textract.{region}.amazonaws.com"
       headers: { Content-Type: application/x-amz-json-1.1, X-Amz-Target: Textract.AnalyzeDocument }
+      check: { method: POST, path: /, body: { Document: {}, FeatureTypes: [LAYOUT] }, fine_if: InvalidParameterException }
       request: { method: POST, path: /, body: { Document: { Bytes: "{image}" }, FeatureTypes: [TABLES, LAYOUT] } }
   answer:
     from: Blocks.*
@@ -124,6 +126,7 @@ ocr_space:
     web:
       address: https://api.ocr.space
       headers: { apikey: "{api_key}" }
+      check: { method: POST, path: /parse/image, form: { language: eng }, fine_if: No content provided }
       request: { method: POST, path: /parse/image, form: { base64Image: "data:{media_type};base64,{image}", isOverlayRequired: "true", scale: "true", OCREngine: "2" } }
   answer:
     problem: ErrorMessage.0
@@ -131,3 +134,302 @@ ocr_space:
     from: ParsedResults.0.TextOverlay.Lines.*
     text: LineText
     words: { from: Words, text: WordText, box: { left: Left, top: Top, width: Width, height: Height } }
+
+google_document_ai:
+  name: Google Document AI
+  maker: Google
+  summary: Google's reader for dense and scanned documents, with lines, words and handwriting.
+  terms: { url: "https://cloud.google.com/terms" }
+  abilities: { positions: word, confidence: true, handwriting: yes, languages: "Over 200" }
+  input: { dpi: 300, most_pixels: 39000000, most_bytes: 20000000 }
+  data: { kept: "Not kept after the answer.", training: "Not used for training." }
+  price: "First 1,000 pages a month free, then $1.50 per 1,000"
+  links: { Create a processor: "https://console.cloud.google.com/ai/document-ai", Prices: "https://cloud.google.com/document-ai/pricing" }
+  credentials:
+    - { name: project, label: Project ID, secret: false, pattern: "^[a-z0-9:.-]{4,60}$" }
+    - { name: location, label: Location, secret: false, pattern: "^[a-z0-9-]{2,30}$", placeholder: eu, help: "Where the processor is: us, eu or a region." }
+    - { name: processor, label: Processor ID, secret: false, pattern: "^[a-f0-9]{8,32}$", help: "Of a Document OCR processor." }
+    - { name: service_account, label: Service account key, kind: json, help: "The JSON file of a service account with the role Document AI API User." }
+  run:
+    web:
+      sign_in: google_service_account
+      address: "https://{location}-documentai.googleapis.com/v1"
+      headers: { Authorization: "Bearer {token}" }
+      request: { method: POST, path: "/projects/{project}/locations/{location}/processors/{processor}:process", body: { rawDocument: { content: "{image}", mimeType: "{media_type}" } } }
+  answer:
+    whole_text: document.text
+    text_ranges: { of: document.text, at: layout.textAnchor.textSegments }
+    units: share
+    from: document.pages.0.lines.*
+    box: layout.boundingPoly.normalizedVertices
+    confidence: layout.confidence
+    loose_words: { from: document.pages.0.tokens.*, box: layout.boundingPoly.normalizedVertices, confidence: layout.confidence }
+
+azure_content:
+  name: Azure Content Understanding
+  maker: Microsoft
+  summary: Microsoft's newer document reader, with lines, words and tables.
+  terms: { url: "https://www.microsoft.com/licensing/terms/" }
+  abilities: { positions: word, confidence: true, handwriting: yes, tables: true, languages: "Over 100 for print" }
+  input: { dpi: 300, longest_side: 10000, most_bytes: 9000000 }
+  data: { kept: "Up to 24 hours.", training: "Not stated in the pages we read." }
+  price: "$5 per 1,000 pages with layout and tables"
+  links: { Azure portal: "https://portal.azure.com/", Documentation: "https://learn.microsoft.com/azure/ai-services/content-understanding/" }
+  credentials:
+    - { name: resource, label: Foundry resource name or address, secret: false, address_ending: .services.ai.azure.com, pattern: "^[a-z0-9][a-z0-9-]{1,62}$" }
+    - { name: api_key, label: Key }
+  run:
+    web:
+      address: "https://{resource}.services.ai.azure.com/contentunderstanding"
+      headers: { Ocp-Apim-Subscription-Key: "{api_key}" }
+      check: { path: "/analyzers?api-version=2025-11-01" }
+      request: { method: POST, path: "/analyzers/prebuilt-layout:analyze?api-version=2025-11-01", body: { inputs: [{ data: "{image}" }] } }
+      wait_for: { header: Operation-Location, state: status, done: [Succeeded], failed: [Failed, Canceled] }
+  answer:
+    problem: error.message
+    whole_text: result.contents.0.markdown
+    is_markdown: true
+    from: result.contents.0.pages.0.lines.*
+    text: content
+    box: source
+    loose_words: { from: result.contents.0.pages.0.words.*, text: content, confidence: confidence, box: source }
+    tables: { from: result.contents.0.tables.*, rows: rowCount, columns: columnCount, cells: cells.*, row: rowIndex, column: columnIndex, text: content }
+
+llama_parse:
+  name: LlamaParse
+  maker: LlamaIndex
+  summary: Turns complex pages into clean Markdown, with tables.
+  terms: { url: "https://www.llamaindex.ai/files/terms-of-service.pdf" }
+  abilities: { positions: line, confidence: true, handwriting: yes, tables: true, languages: "Over 80" }
+  input: { dpi: 200, longest_side: 4000, most_bytes: 20000000 }
+  data: { kept: "48 hours.", training: "Not stated in the pages we read." }
+  price: "10,000 credits a month free. After that about $3.75 per 1,000 pages"
+  links: { API keys: "https://cloud.llamaindex.ai", Prices: "https://developers.llamaindex.ai/llamaparse/general/pricing/" }
+  credentials: [{ name: api_key, label: API key }]
+  run:
+    web:
+      address: https://api.cloud.llamaindex.ai
+      headers: { Authorization: "Bearer {api_key}" }
+      check: { path: "/api/v2/parse?page_size=1" }
+      request: { method: POST, path: /api/v2/parse/upload, files: { file: "{image_bytes}" }, form: { configuration: '{"tier":"cost_effective","version":"latest"}' } }
+      wait_for: { id_at: id, path: "/api/v2/parse/{job}?expand=markdown,items,metadata", state: job.status, done: [COMPLETED], failed: [FAILED, CANCELLED] }
+  answer:
+    whole_text: markdown.pages.*.markdown
+    is_markdown: true
+    page_confidence: metadata.pages.0.confidence
+    page_size: [items.pages.0.page_width, items.pages.0.page_height]
+    from: items.pages.0.items.*
+    text: value
+    box: bbox.0
+    confidence: bbox.0.confidence
+
+reducto:
+  name: Reducto
+  maker: Reducto
+  summary: Reads difficult documents and returns lines, words and tables with positions.
+  terms: { url: "https://reducto.ai/terms-of-service" }
+  abilities: { positions: word, confidence: true, handwriting: yes, tables: true, languages: "See Reducto's documentation." }
+  input: { dpi: 250, longest_side: 14000, most_pixels: 49000000, most_bytes: 20000000 }
+  data: { kept: "Uploads 24 hours, results about 12 hours.", training: "Not stated in the pages we read." }
+  price: "$10 per 1,000 pages, $1 with the smaller model"
+  links: { API keys: "https://studio.reducto.ai/", Prices: "https://reducto.ai/pricing" }
+  credentials: [{ name: api_key, label: API key }]
+  run:
+    web:
+      address: https://platform.reducto.ai
+      headers: { Authorization: "Bearer {api_key}" }
+      check: { path: /jobs }
+      upload: { path: /upload, files: { file: "{image_bytes}" }, name_at: file_id }
+      request: { method: POST, path: /parse, body: { input: "{upload}", settings: { model: r-1, return_ocr_data: true }, formatting: { table_output_format: md } } }
+  answer:
+    whole_text: result.chunks.*.content
+    whole_text_join: "\n\n"
+    is_markdown: true
+    units: share
+    from: result.ocr.lines.*
+    text: text
+    box: bbox
+    confidence: confidence
+    loose_words: { from: result.ocr.words.*, text: text, box: bbox, confidence: confidence }
+    usage: { pages: usage.num_pages }
+
+mathpix:
+  name: Mathpix
+  maker: Mathpix
+  summary: Made for formulas, science papers and handwriting. Writes mathematics as LaTeX.
+  terms: { url: "https://mathpix.com/terms-and-conditions" }
+  abilities: { positions: line, confidence: true, handwriting: yes, tables: true, languages: "See Mathpix's documentation." }
+  input: { dpi: 200, longest_side: 4000, most_bytes: 1500000 }
+  data: { kept: "Not kept. Foliotext asks Mathpix not to store your pages.", training: "No. Foliotext turns that setting off." }
+  price: "$2 to $5 per 1,000 pages, after a $19.99 setup fee"
+  links: { API keys: "https://console.mathpix.com", Prices: "https://mathpix.com/pricing/api" }
+  credentials: [{ name: app_id, label: App ID, secret: false }, { name: api_key, label: App key }]
+  run:
+    web:
+      address: https://api.mathpix.com/v3
+      headers: { app_id: "{app_id}", app_key: "{api_key}" }
+      check: { path: "/ocr-results?per_page=1" }
+      request: { method: POST, path: /text, body: { src: "data:{media_type};base64,{image}", formats: [text], include_line_data: true, metadata: { improve_mathpix: false } } }
+  answer: { problem: error, whole_text: text, is_markdown: true, page_confidence: confidence, from: line_data.*, text: text, box: cnt, confidence: confidence }
+
+upstage:
+  name: Upstage Document OCR
+  maker: Upstage
+  summary: Word-level OCR, strong on Korean, Japanese and Chinese business documents.
+  terms: { url: "https://www.upstage.ai/terms-of-service" }
+  abilities: { positions: word, confidence: true, handwriting: yes, languages: "Latin letters, Korean, Japanese and Chinese" }
+  input: { dpi: 250, longest_side: 8000, most_bytes: 40000000 }
+  data: { kept: "Not kept after the answer.", training: "Not used for training." }
+  links: { API keys: "https://console.upstage.ai/api-keys", Prices: "https://www.upstage.ai/pricing" }
+  credentials: [{ name: api_key, label: API key }]
+  run:
+    web:
+      address: https://api.upstage.ai/v1
+      headers: { Authorization: "Bearer {api_key}" }
+      check: { path: /models }
+      request: { method: POST, path: /document-digitization, files: { document: "{image_bytes}" }, form: { model: ocr } }
+  answer:
+    whole_text: pages.*.text
+    page_confidence: pages.0.confidence
+    only_words: { from: pages.0.words.*, text: text, confidence: confidence, box: boundingBox }
+
+datalab:
+  name: Datalab
+  maker: Datalab, the makers of Marker and Surya
+  summary: The hosted form of Marker and Surya. Turns pages into Markdown with tables and formulas.
+  terms: { url: "https://www.datalab.to/terms" }
+  abilities: { positions: none, confidence: false, handwriting: yes, tables: true, languages: "Over 90" }
+  input: { dpi: 200, longest_side: 4000, most_bytes: 20000000 }
+  data: { kept: "About a day.", training: "Only if you agree to it in your Datalab account." }
+  price: "$4 per 1,000 pages. A new account gets $5 of use free"
+  links: { API keys: "https://www.datalab.to/", Prices: "https://www.datalab.to/pricing" }
+  credentials: [{ name: api_key, label: API key }]
+  run:
+    web:
+      address: https://www.datalab.to/api/v1
+      headers: { X-API-Key: "{api_key}" }
+      check: { path: /user_health }
+      request: { method: POST, path: /convert, files: { file: "{image_bytes}" }, form: { mode: balanced, output_format: markdown } }
+      wait_for: { id_at: request_id, path: "/convert/{job}", state: status, done: [complete], failed: [failed, error] }
+  answer: { problem: error, whole_text: markdown, is_markdown: true }
+
+landing_ai:
+  name: LandingAI
+  maker: LandingAI
+  summary: Agentic document extraction. Good at forms, tables and mixed layouts.
+  terms: { url: "https://landing.ai/terms-of-service" }
+  abilities: { positions: none, confidence: false, handwriting: yes, tables: true, languages: "See LandingAI's documentation." }
+  input: { dpi: 200, longest_side: 8000, most_bytes: 20000000 }
+  data: { kept: "Up to 7 days.", training: "Not stated in the pages we read." }
+  price: "From $10 per 1,000 pages. 1,000 credits free for 90 days"
+  links: { API keys: "https://ade.landing.ai/settings/api-key", Prices: "https://docs.landing.ai/ade/ade-pricing" }
+  credentials: [{ name: api_key, label: API key }]
+  run:
+    web:
+      address: https://api.ade.landing.ai
+      headers: { Authorization: "Bearer {api_key}" }
+      check: { path: /v2/parse/jobs }
+      request: { method: POST, path: /v2/parse, files: { document: "{image_bytes}" }, form: { options: '{"inline_markdown":false}' } }
+  answer: { whole_text: markdown, is_markdown: true, usage: { credits: metadata.billing.total_credits } }
+
+unstructured:
+  name: Unstructured
+  maker: Unstructured
+  summary: Splits pages into titles, paragraphs and tables, ready for search and AI.
+  terms: { url: "https://unstructured.io/terms-of-service" }
+  abilities: { positions: none, confidence: false, handwriting: limited, tables: true, languages: "See Unstructured's documentation." }
+  input: { dpi: 200, longest_side: 4000, most_bytes: 20000000 }
+  data: { kept: "Uploads 24 hours.", training: "Not stated in the pages we read." }
+  price: "$10 per 1,000 pages. $150 of use free, once"
+  links: { API keys: "https://transform.unstructured.io/api-keys", Prices: "https://unstructured.io/pricing" }
+  credentials: [{ name: api_key, label: API key }]
+  run:
+    web:
+      address: https://transform.unstructured.io/api/v2
+      headers: { unstructured-api-key: "{api_key}" }
+      check: { path: "/jobs?limit=1" }
+      request: { method: POST, path: /parse, files: { input: "{image_bytes}" }, form: { output: markdown } }
+  answer: { whole_text: markdown, is_markdown: true }
+
+mindee:
+  name: Mindee
+  maker: Mindee
+  summary: Word-level OCR from the makers of docTR, run in Europe.
+  terms: { url: "https://www.mindee.com/terms-of-use" }
+  abilities: { positions: word, confidence: false, handwriting: yes, languages: "Languages in Latin letters" }
+  input: { dpi: 250, longest_side: 6000, most_bytes: 20000000 }
+  data: { kept: "Results 12 hours. The page itself is never saved.", training: "Not stated in the pages we read." }
+  price: "From 44 euros a month, after a free trial"
+  links: { API keys: "https://app.mindee.com/settings?tab=api-keys", Prices: "https://www.mindee.com/pricing" }
+  credentials: [{ name: model_id, label: Model ID, secret: false, pattern: "^[0-9a-f-]{36}$", help: "Of a Raw Text model that you create in Mindee." }, { name: api_key, label: API key }]
+  run:
+    web:
+      address: https://api-v2.mindee.net/v2
+      headers: { Authorization: "{api_key}" }
+      check: { path: "/search/models?per_page=1" }
+      request: { method: POST, path: /products/ocr/enqueue, body: { model_id: "{model_id}", file_base64: "{image}", filename: page.png } }
+      wait_for: { id_at: job.id, path: "/jobs/{job}?redirect=false", state: job.status, done: [Processed], failed: [Failed], result_address_at: job.result_url }
+  answer:
+    whole_text: inference.result.pages.*.content
+    units: share
+    only_words: { from: inference.result.pages.0.words.*, text: content, box: polygon }
+
+cohere_parse:
+  name: Cohere Parse
+  maker: Cohere
+  summary: A model made for turning a page into Markdown, at a low price.
+  terms: { url: "https://cohere.com/terms-of-use" }
+  abilities: { positions: none, confidence: false, handwriting: yes, tables: true, languages: "See Cohere's documentation." }
+  input: { dpi: 200, longest_side: 4000, most_bytes: 9000000 }
+  data: { kept: "30 days.", training: "You can turn it off in your Cohere account." }
+  price: "$1 per 1,000 pages. A trial key is free for testing"
+  links: { API keys: "https://dashboard.cohere.com/api-keys", Documentation: "https://docs.cohere.com/v2/docs/parse-quickstart" }
+  credentials: [{ name: api_key, label: API key }]
+  run:
+    web:
+      address: https://api.cohere.com
+      headers: { Authorization: "Bearer {api_key}" }
+      check: { path: "/v1/models?page_size=1" }
+      request: { method: POST, path: /v2/parse, body: { model: parse-v5.1, document: { type: image_url, image_url: "data:{media_type};base64,{image}" }, output_format: markdown } }
+  answer: { whole_text: pages.*.markdown.content, is_markdown: true, usage: { pages: meta.billed_units.pages } }
+
+veryfi:
+  name: Veryfi
+  maker: Veryfi
+  summary: Made for receipts and invoices. Other documents are better with another engine.
+  terms: { url: "https://www.veryfi.com/terms/" }
+  abilities: { positions: none, confidence: true, handwriting: limited, languages: "See Veryfi's documentation." }
+  input: { dpi: 200, longest_side: 4000, most_bytes: 15000000 }
+  data: { kept: "Not stated in the pages we read.", training: "Not stated in the pages we read." }
+  price: "100 documents a month free, then from $500 a month"
+  links: { API keys: "https://app.veryfi.com/", Prices: "https://www.veryfi.com/pricing/" }
+  credentials: [{ name: client_id, label: Client ID, secret: false }, { name: username, label: Username, secret: false }, { name: api_key, label: API key }]
+  run:
+    web:
+      address: https://api.veryfi.com/api/v8/partner
+      headers: { Client-Id: "{client_id}", Authorization: "apikey {username}:{api_key}" }
+      check: { path: "/documents?page_size=1" }
+      request: { method: POST, path: /documents, body: { file_name: page.png, file_data: "{image}" } }
+  answer: { whole_text: ocr_text, page_confidence: meta.ocr_score }
+
+nanonets:
+  name: Nanonets
+  maker: Nanonets
+  summary: Plain text and word positions from any page.
+  terms: { url: "https://nanonets.com/terms-of-service" }
+  abilities: { positions: word, confidence: false, handwriting: yes, languages: "See Nanonets' documentation." }
+  input: { dpi: 200, longest_side: 4000, most_bytes: 9000000 }
+  data: { kept: "Not stated in the pages we read.", training: "Not stated in the pages we read." }
+  price: "A new account gets $50 of use free"
+  links: { API keys: "https://app.nanonets.com/", Prices: "https://nanonets.com/pricing" }
+  credentials: [{ name: api_key, label: API key }]
+  run:
+    web:
+      sign_in: basic
+      address: https://app.nanonets.com/api/v2
+      headers: { Authorization: "Basic {basic}" }
+      check: { method: POST, path: /OCR/FullText, fine_if: missing }
+      request: { method: POST, path: /OCR/FullText, files: { file: "{image_bytes}" } }
+  answer:
+    whole_text: result.*.page_data.*.raw_text
+    only_words: { from: result.0.page_data.0.words.*, text: text, box: { x0: xmin, y0: ymin, x1: xmax, y1: ymax } }

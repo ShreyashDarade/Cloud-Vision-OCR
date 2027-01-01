@@ -8,6 +8,7 @@ from pathlib import Path
 
 import click
 
+from app.connector.commands import connect
 from app.core.config import SettingsProblem, get_settings
 
 
@@ -136,9 +137,9 @@ def worker() -> None:
 @cli.command()
 def caller() -> None:
     """Run the only part that can open stored keys. It talks to outside providers."""
-    from app.worker.main import run_worker
+    from app.worker.main import run_caller
 
-    run_worker(providers=True)
+    run_caller()
 
 
 @cli.command()
@@ -170,6 +171,8 @@ def start() -> None:
         for process in parts.values():
             process.wait(timeout=30)
 
+
+cli.add_command(connect)
 
 if __name__ == "__main__":
     cli()

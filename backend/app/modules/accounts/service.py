@@ -5,6 +5,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import timedelta
 
+from sqlalchemy import delete
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -31,6 +32,7 @@ from app.modules.accounts.passwords import (
 )
 from app.modules.accounts.repository import email_key
 from app.modules.api_keys import repository as api_key_repository
+from app.modules.connectors.models import Connector
 
 SESSION_IDLE = timedelta(days=7)
 SESSION_TOTAL = timedelta(days=30)
@@ -269,6 +271,7 @@ def reset_password(token: str, password: str, again: str, visitor: Visitor) -> N
         # Whoever caused the reset must not keep a way in.
         repository.delete_sessions(session, user.id)
         api_key_repository.revoke_all(session, user.id)
+        session.execute(delete(Connector).where(Connector.user_id == user.id))
         record(session, user.id, "password_reset", visitor)
         request_mail(session, user.id, "password_changed")
 

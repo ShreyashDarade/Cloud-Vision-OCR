@@ -162,6 +162,8 @@ def check_again(user: User, connection_id: uuid.UUID) -> None:
     count_attempt("check_connection", str(user.id), limit=20, window=timedelta(hours=1))
     with transaction() as session:
         row = find(session, user.id, connection_id)
+        if row.connector_id:
+            raise Conflict("on_a_computer", "This engine is checked by the computer it runs on.")
         row.status, row.status_reason = "checking", None
         jobs.enqueue(session, "check_connection", {"connection_id": str(row.id)}, user_id=user.id)
 
@@ -169,6 +171,8 @@ def check_again(user: User, connection_id: uuid.UUID) -> None:
 def remove(user: User, connection_id: uuid.UUID) -> None:
     with transaction() as session:
         row = find(session, user.id, connection_id)
+        if row.connector_id:
+            raise Conflict("on_a_computer", "Remove this engine on the computer it runs on.")
         session.add(ConnectionEvent(user_id=user.id, connection_id=row.id, action="removed"))
         session.delete(row)
 
@@ -186,6 +190,11 @@ def may_use(connection: Connection, owner: User) -> tuple[bool, str]:
     if connection.status == "turned_off":
         return False, connection.status_reason or "This connection is turned off."
     return True, ""
+
+
+def may_reach_private(owner: User) -> bool:
+    """Only the owner of a private server may use model servers on its own network."""
+    return owner.role == "owner" and get_settings().mode == "private"
 
 
 def mark(connection_id: uuid.UUID, status: str, reason: str | None = None) -> None:
@@ -210,7 +219,7 @@ def check_connection(payload: dict[str, str]) -> None:
     try:
         with transaction() as session:
             secret = vault.open_connection(session, row, job_id=None)
-        with WebEngine(engine, secret, allow_private=owner.role == "owner") as web:
+        with WebEngine(engine, secret, allow_private=may_reach_private(owner)) as web:
             web.check()
             models = web.models()
     except EngineFailure as failure:

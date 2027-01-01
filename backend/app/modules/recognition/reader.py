@@ -9,6 +9,7 @@ import time
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -25,6 +26,7 @@ from app.modules.accounts.models import User
 from app.modules.connections import service as connections
 from app.modules.connections import vault
 from app.modules.connections.models import Connection
+from app.modules.connectors.reading import ComputerOffline, ConnectorEngine, require_online
 from app.modules.documents import repository as documents
 from app.modules.documents.models import Document, Page
 from app.modules.documents.service import fail
@@ -49,6 +51,7 @@ SURE_OF_DIRECTION = 3.0
 SURE_OF_SCRIPT = 5.0
 NEEDS_NO_ENGINE = {"blank", "digital"}
 MOST_ATTEMPTS, LONGEST_WAIT = 4, 60
+LONGEST_WAIT_FOR_COMPUTER = timedelta(hours=24)
 # Starting values. No tested standard for spotting invented text was found.
 EXTRA_WORDS, MISSING_WORDS = 0.15, 0.10
 ENDS_THE_RUN = {
@@ -116,7 +119,10 @@ def inspect_document(payload: dict[str, str]) -> None:
         row.status = "ready"
         for run in repository.open_runs(session, document_id):
             jobs.enqueue(
-                session, planner.reading_job(run), {"run_id": str(run.id)}, user_id=row.user_id
+                session,
+                planner.reading_job(session, run),
+                {"run_id": str(run.id)},
+                user_id=row.user_id,
             )
 
 
@@ -168,9 +174,12 @@ def read_document(payload: dict[str, str]) -> None:
         finished = {result.number for result in repository.results(session, run.id)}
         ready = engines.ready_ids(session, run.user_id)
         run.status = "reading"
+        run.problem_code = run.problem_message = None
     reading = _Reading(run, document, pages, finished, ready)
     try:
         reading.go()
+    except ComputerOffline:
+        _wait_for_computer(run_id)
     except EngineFailure as failure:
         _finish(run_id, problem=(failure.code, failure.message))
     except SandboxRefused as refused:
@@ -179,6 +188,27 @@ def read_document(payload: dict[str, str]) -> None:
         _finish(run_id, problem=("cannot_open", f"Opening this file {failed}."))
     else:
         _finish(run_id)
+
+
+def _wait_for_computer(run_id: uuid.UUID) -> None:
+    """Look again in a moment. Pages already read are kept."""
+    with transaction() as session:
+        run = session.get(Run, run_id, with_for_update=True)
+        if run is None or run.status == "cancelled":
+            return
+        expired = run.created_at < now() - LONGEST_WAIT_FOR_COMPUTER
+        if not expired:
+            run.status = "waiting"
+            run.problem_code, run.problem_message = "computer_offline", "Waiting for your computer."
+            jobs.enqueue(
+                session,
+                "read_with_computer",
+                {"run_id": str(run_id)},
+                user_id=run.user_id,
+                run_after=now() + timedelta(seconds=15),
+            )
+    if expired:
+        _finish(run_id, ("computer_offline", "Your computer was offline for a day."))
 
 
 def _finish(run_id: uuid.UUID, problem: tuple[str, str] | None = None) -> None:
@@ -278,14 +308,25 @@ class _Reading:
             allowed, reason = connections.may_use(connection, owner)
             if not allowed:
                 raise EngineFailure("connection_off", reason)
-            secret = vault.open_connection(session, connection, job_id=self.run.id)
+            secret = (
+                {}
+                if connection.connector_id
+                else vault.open_connection(session, connection, job_id=self.run.id)
+            )
         self.connection = connection
+        if connection.connector_id:
+            require_online(connection.connector_id)
+            engine = Engine(all_engines()[engine_id], self.options.model)
+            engine.web = ConnectorEngine(engine.settings, connection.connector_id)
+            engine.model = self.options.model
+            yield engine
+            return
         with open_engine(
             engine_id,
             folder,
             secret=secret,
             model=self.options.model,
-            allow_private=owner.role == "owner",
+            allow_private=connections.may_reach_private(owner),
         ) as engine:
             yield engine
 

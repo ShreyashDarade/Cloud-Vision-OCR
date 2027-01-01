@@ -1,5 +1,6 @@
 """Finds text, positions and confidence in any engine's answer, as its settings describe."""
 
+import re
 from typing import Any
 
 from app.modules.engines.contract import Box, Line, PageReading, Table, Word
@@ -46,6 +47,18 @@ def _number(value: Any) -> float | None:
         return None
 
 
+OTHER_NAMES = {
+    "xmin": "x0",
+    "ymin": "y0",
+    "xmax": "x1",
+    "ymax": "y1",
+    "x": "left",
+    "y": "top",
+    "w": "width",
+    "h": "height",
+}
+
+
 def _box(item: Any, rules: dict[str, Any], scale: tuple[float, float]) -> Box | None:
     """Every shape engines use for a position, turned into 0 to 1 from the top left."""
     where = rules.get("box")
@@ -57,8 +70,11 @@ def _box(item: Any, rules: dict[str, Any], scale: tuple[float, float]) -> Box | 
         raw = pick(item, where)
     if not raw:
         return None
+    if isinstance(raw, str):
+        # Azure writes a position as "D(page,x1,y1,...)".
+        raw = re.findall(r"-?\d+(?:\.\d+)?", raw)[1:]
     if isinstance(raw, dict):
-        lowered = {key.lower(): value for key, value in raw.items()}
+        lowered = {OTHER_NAMES.get(key.lower(), key.lower()): value for key, value in raw.items()}
         if {"x0", "y0", "x1", "y1"} <= lowered.keys():
             points = [(lowered["x0"], lowered["y0"]), (lowered["x1"], lowered["y1"])]
         elif "left" in lowered:
@@ -88,8 +104,14 @@ class AnswerReader:
         self.rules = rules
         self.scale = (1.0, 1.0) if rules.get("units") == "share" else (float(width), float(height))
         self.out_of = float(rules.get("confidence_out_of", 1))
+        self.full_text = ""
 
     def read(self, answer: Any) -> PageReading:
+        if "page_size" in self.rules:
+            across, down = (_number(pick(answer, path)) for path in self.rules["page_size"])
+            self.scale = (across or 1.0, down or 1.0)
+        if "text_ranges" in self.rules:
+            self.full_text = str(pick(answer, self.rules["text_ranges"]["of"]) or "")
         lines = self._lines(answer)
         text = self._whole_text(answer)
         if text is None:
@@ -118,8 +140,21 @@ class AnswerReader:
             return None
         found = pick(answer, self.rules["whole_text"])
         if isinstance(found, list):
-            return "".join(str(part) for part in found)
-        return str(found) if found is not None else ""
+            return str(self.rules.get("whole_text_join", "")).join(str(part) for part in found)
+        # Document models such as Granite-Docling mix places on the page into their text.
+        return re.sub(r"<loc_\d+>", "", str(found)) if found is not None else ""
+
+    def _text(self, item: Any, rules: dict[str, Any]) -> str:
+        if "letters" in rules:
+            return "".join(pick(item, rules["letters"]) or [])
+        if "text_ranges" in self.rules:
+            # Google gives places in the whole text. It leaves a start out when it is zero.
+            ranges = pick(item, self.rules["text_ranges"]["at"]) or []
+            return "".join(
+                self.full_text[int(part.get("startIndex", 0)) : int(part.get("endIndex", 0))]
+                for part in ranges
+            ).strip()
+        return str(pick(item, rules["text"]) or "") if "text" in rules else ""
 
     def _confidence(self, item: Any, rules: dict[str, Any]) -> float | None:
         score = _number(pick(item, rules["confidence"])) if "confidence" in rules else None
@@ -128,10 +163,7 @@ class AnswerReader:
     def _words(self, item: Any, rules: dict[str, Any] | None) -> list[Word]:
         words = []
         for entry in _items(item, rules) if rules else []:
-            if "letters" in rules:  # type: ignore[operator]
-                text = "".join(pick(entry, rules["letters"]) or [])  # type: ignore[index]
-            else:
-                text = str(pick(entry, rules["text"]) or "")  # type: ignore[index]
+            text = self._text(entry, rules)  # type: ignore[arg-type]
             if text.strip():
                 words.append(
                     Word(
@@ -143,6 +175,8 @@ class AnswerReader:
         return words
 
     def _lines(self, answer: Any) -> list[Line]:
+        if "only_words" in self.rules:
+            return _lines_from(self._words(answer, self.rules["only_words"]))
         if "from" not in self.rules and "join" not in self.rules:
             return []
         loose = self._words(answer, self.rules.get("loose_words"))
@@ -152,8 +186,7 @@ class AnswerReader:
             box = _box(item, self.rules, self.scale)
             if loose and box:
                 words = [word for word in loose if word.box and word.box.overlap(box) > 0.6]
-            text = str(pick(item, self.rules["text"]) or "") if "text" in self.rules else ""
-            text = text or " ".join(word.text for word in words)
+            text = self._text(item, self.rules) or " ".join(word.text for word in words)
             if not text.strip():
                 continue
             confidence = self._confidence(item, self.rules)
@@ -180,6 +213,35 @@ class AnswerReader:
                     grid[row][column] = str(pick(cell, rules["text"]) or "")
             tables.append(Table(rows=grid))
         return tables
+
+
+def _lines_from(words: list[Word]) -> list[Line]:
+    """Some engines give only words. Words beside each other, in reading order, make a line."""
+    rows: list[list[Word]] = []
+    for word in words:
+        last = rows[-1][-1].box if rows else None
+        if last and word.box and word.box.x0 >= last.x0:
+            middle = (word.box.y0 + word.box.y1) / 2
+            if last.y0 <= middle <= last.y1:
+                rows[-1].append(word)
+                continue
+        rows.append([word])
+    lines = []
+    for row in rows:
+        boxes = [word.box for word in row if word.box]
+        around = (
+            Box(
+                x0=min(box.x0 for box in boxes),
+                y0=min(box.y0 for box in boxes),
+                x1=max(box.x1 for box in boxes),
+                y1=max(box.y1 for box in boxes),
+            )
+            if boxes
+            else None
+        )
+        text = " ".join(word.text for word in row)
+        lines.append(Line(text=text, confidence=_average(row), box=around, words=row))
+    return lines
 
 
 def _average(parts: list[Line] | list[Word]) -> float | None:

@@ -22,6 +22,9 @@ class Connection(Identified, Base):
         ForeignKey("users.id", ondelete="CASCADE"), index=True
     )
     provider: Mapped[str] = mapped_column(String(40))
+    connector_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("connectors.id", ondelete="CASCADE")
+    )
     label: Mapped[str] = mapped_column(String(100))
     address: Mapped[str] = mapped_column(String(300))
     sign_in_method: Mapped[str] = mapped_column(String(30))
