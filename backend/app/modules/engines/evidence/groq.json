@@ -1,0 +1,49 @@
+{
+  "engine_id": "groq",
+  "engine_version": "qwen/qwen3.8-27b",
+  "ran_on": "2027-01-02",
+  "sample": "scan-page.jpg",
+  "sample_source": "The Career and Character of Abraham Lincoln, 1915, archive.org/details/careercharactero00choa_0, public domain",
+  "seconds": 1.6,
+  "request": {
+    "address": "https://api.groq.com/openai/v1",
+    "model": "qwen/qwen3.8-27b",
+    "method": "POST",
+    "path": "/chat/completions",
+    "body": {
+      "model": "{model}",
+      "max_tokens": 8192,
+      "messages": [
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "{instruction}"
+            },
+            {
+              "type": "image_url",
+              "image_url": {
+                "url": "data:{media_type};base64,{image}"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "response": {
+    "first_line": null,
+    "lines": 0,
+    "tables": 0,
+    "confidence": null,
+    "flags": [
+      "read_by_ai"
+    ],
+    "usage": {
+      "input_tokens": 1891.0,
+      "output_tokens": 489.0
+    }
+  },
+  "text_start": "the legislature of Illinois, but failed at the polls. Yet his vast popularity with those who knew him was manifest. The district consisted of several counties, but the unanimous vote of the people of his own county was for Lincoln. Another unsuccessful attempt at storekeeping was followed by better luck at surveying, until his horse and instruments were levied upon under execution for the debts of his business venture.\n\"I have thus gone into detail in sketching his early years, because upon these strange foundations the structure of his great fame and service was built. In the place of a schoo"
+}

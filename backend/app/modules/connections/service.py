@@ -41,6 +41,8 @@ def _clean(engine: EngineSettings, given: dict[str, str]) -> dict[str, str]:
             if field.required:
                 raise Invalid("field_missing", f"Fill in: {field.label}.")
             continue
+        if field.address_ending:
+            value = _first_part(value, field.address_ending)
         if field.choices and value not in field.choices:
             raise Invalid("field_wrong", f"Choose one of the listed values for {field.label}.")
         if field.pattern and not re.fullmatch(field.pattern, value):
@@ -55,6 +57,12 @@ def _clean(engine: EngineSettings, given: dict[str, str]) -> dict[str, str]:
             raise Invalid("field_wrong", f"{field.label} contains characters that cannot be right.")
         secret[field.name] = value
     return secret
+
+
+def _first_part(value: str, ending: str) -> str:
+    """The name inside a pasted address. Anything else is returned as it is, for the pattern."""
+    host = urlsplit(value if "//" in value else f"//{value}").hostname or ""
+    return host.removesuffix(ending) if host.endswith(ending) else value
 
 
 def _check_address(user: User, engine: EngineSettings, address: str) -> None:

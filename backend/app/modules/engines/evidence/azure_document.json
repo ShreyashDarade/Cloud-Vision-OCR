@@ -1,0 +1,47 @@
+{
+  "engine_id": "azure_document",
+  "engine_version": "provider",
+  "ran_on": "2027-01-02",
+  "sample": "scan-page.jpg",
+  "sample_source": "The Career and Character of Abraham Lincoln, 1915, archive.org/details/careercharactero00choa_0, public domain",
+  "seconds": 6.1,
+  "request": {
+    "address": "https://{resource}.cognitiveservices.azure.com/documentintelligence",
+    "model": null,
+    "method": "POST",
+    "path": "/documentModels/prebuilt-layout:analyze?api-version=2024-11-30&stringIndexType=unicodeCodePoint",
+    "body": {
+      "base64Source": "{image}"
+    }
+  },
+  "response": {
+    "first_line": {
+      "text": "5.",
+      "confidence": 0.989,
+      "box": {
+        "x0": 0.028582317073170733,
+        "y0": 0.007977207977207978,
+        "x1": 0.04878048780487805,
+        "y1": 0.020512820512820513
+      },
+      "words": [
+        {
+          "text": "5.",
+          "confidence": 0.989,
+          "box": {
+            "x0": 0.028582317073170733,
+            "y0": 0.007977207977207978,
+            "x1": 0.04878048780487805,
+            "y1": 0.020512820512820513
+          }
+        }
+      ]
+    },
+    "lines": 30,
+    "tables": 0,
+    "confidence": 0.9719282242753379,
+    "flags": [],
+    "usage": {}
+  },
+  "text_start": "5.\nthe legislature of Illinois, but failed at the polls. Yot his vast popularity with those who knew him was manifest. The district consisted of several counties, but the unanimous vote of the people of his own country was for Lincoln. Another unsuccessful attempt at storekeeping was followed by better luck at surveying, until his horse and instruments were levied upon under execution for the debts of his business venture.\n\"I have thus gone into detail in sketching his early years, because upon these strange foundations the structure of his great fame and service was built. In the place of a s"
+}

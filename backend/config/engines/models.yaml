@@ -233,7 +233,7 @@ azure_openai:
   data: { kept: "Microsoft may keep pages for a time to check for abuse.", training: "Not used for training." }
   links: { Azure portal: "https://portal.azure.com/" }
   credentials:
-    - { name: resource, label: Resource name, secret: false, pattern: "^[a-z0-9][a-z0-9-]{1,62}$", help: "The first part of the address, before .openai.azure.com." }
+    - { name: resource, label: Resource name or address, secret: false, address_ending: .openai.azure.com, pattern: "^[a-z0-9][a-z0-9-]{1,62}$", help: "From Keys and Endpoint in the Azure portal." }
     - { name: api_key, label: Key }
   model_label: Deployment name
   run:

@@ -88,6 +88,8 @@ class CredentialField(Strict):
     help: str | None = None
     placeholder: str | None = None
     pattern: str | None = None
+    # People often paste a whole web address where only its first part is needed.
+    address_ending: str | None = None
     choices: list[str] | None = None
 
 

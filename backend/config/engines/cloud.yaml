@@ -56,12 +56,12 @@ azure_document:
   summary: Microsoft's document reader, with positions and confidence for every word.
   terms: { url: "https://www.microsoft.com/licensing/terms/" }
   abilities: { positions: word, confidence: true, handwriting: yes, tables: true, languages: "Over 100 for print" }
-  input: { dpi: 300, longest_side: 10000, most_bytes: 45000000 }
+  input: { dpi: 300, longest_side: 10000, most_bytes: 3900000 }
   data: { kept: "Up to 24 hours.", training: "Not used for training." }
   price: "$1.50 per 1,000 pages for reading, $10 with layout and tables"
   links: { Set up: "https://learn.microsoft.com/azure/ai-services/document-intelligence/" }
   credentials:
-    - { name: resource, label: Resource name, secret: false, pattern: "^[a-z0-9][a-z0-9-]{1,62}$", help: "The first part of the address, before .cognitiveservices.azure.com." }
+    - { name: resource, label: Resource name or address, secret: false, address_ending: .cognitiveservices.azure.com, pattern: "^[a-z0-9][a-z0-9-]{1,62}$", help: "From Keys and Endpoint in the Azure portal." }
     - { name: api_key, label: Key }
   run:
     web:
