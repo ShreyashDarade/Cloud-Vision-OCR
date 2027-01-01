@@ -122,7 +122,8 @@ class SearchablePdf:
             stretch = max((box.x1 - box.x0) * width / natural * 100, 1)
             x, y = box.x0 * width, height - box.y1 * height + size_pt * 0.2
             commands.append(
-                f"/F {size_pt:.2f} Tf {stretch:.2f} Tz 1 0 0 1 {x:.2f} {y:.2f} Tm <{codes.hex()}> Tj"
+                f"/F {size_pt:.2f} Tf {stretch:.2f} Tz "
+                f"1 0 0 1 {x:.2f} {y:.2f} Tm <{codes.hex()}> Tj"
             )
         commands.append("ET")
         content = StreamObject()

@@ -232,7 +232,10 @@ class WebEngine:
         if status in (401, 403) or "unrecognizedclient" in text or "invalidsignature" in text:
             return EngineFailure("credentials_refused", f"{name} did not accept your credentials.")
         if status == 402 or "insufficient_quota" in text or "credit balance" in text:
-            return EngineFailure("provider_billing", f"Your {name} account is out of credit.")
+            return EngineFailure(
+                "provider_billing",
+                f"{name} wants payment first. Add billing or credit in your account there.",
+            )
         if status == 429 or "throughputexceeded" in text or "throttling" in text:
             return EngineFailure(
                 "provider_busy",
@@ -292,6 +295,12 @@ def google_account(content: str) -> dict[str, str]:
     """Only a plain service account key. Other kinds can name addresses for us to call."""
     try:
         account = json.loads(content)
+        if "web" in account or "installed" in account:
+            raise EngineFailure(
+                "credentials_refused",
+                "That file is an OAuth client, used for signing people in. "
+                "Make a key under Service accounts and use that file.",
+            )
         if account.get("type") != "service_account" or not account["client_email"]:
             raise ValueError
         return {

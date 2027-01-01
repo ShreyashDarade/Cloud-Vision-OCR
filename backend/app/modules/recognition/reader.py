@@ -430,7 +430,7 @@ class _Reading:
             self._save_problem(page, refused.code, refused.message, started)
 
     def _page_failed(self, page: Page, failure: EngineFailure, started: float) -> None:
-        """Some failures concern one page. Others would repeat on every page, so they end the run."""
+        """Some failures concern one page. Others would repeat on each page, so they end the run."""
         if failure.code == "credentials_refused" and self.run.connection_id:
             connections.mark(self.run.connection_id, "refused", failure.message)
         if failure.code in ENDS_THE_RUN:

@@ -1,0 +1,55 @@
+{
+  "engine_id": "ocr_space",
+  "engine_version": "provider",
+  "ran_on": "2027-01-01",
+  "sample": "scan-page.jpg",
+  "sample_source": "The Career and Character of Abraham Lincoln, 1915, archive.org/details/careercharactero00choa_0, public domain",
+  "seconds": 4.1,
+  "request": {
+    "address": "https://api.ocr.space",
+    "model": null,
+    "method": "POST",
+    "path": "/parse/image",
+    "form": {
+      "base64Image": "data:{media_type};base64,{image}",
+      "isOverlayRequired": "true",
+      "scale": "true",
+      "OCREngine": "2"
+    }
+  },
+  "response": {
+    "first_line": {
+      "text": "5。",
+      "confidence": null,
+      "box": null,
+      "words": [
+        {
+          "text": "5",
+          "confidence": null,
+          "box": {
+            "x0": 0.030874785591766724,
+            "y0": 0.009401709401709401,
+            "x1": 0.03773584905660377,
+            "y1": 0.019230769230769232
+          }
+        },
+        {
+          "text": "。",
+          "confidence": null,
+          "box": {
+            "x0": 0.04230989136649514,
+            "y0": 0.015384615384615385,
+            "x1": 0.04745568896512293,
+            "y1": 0.019230769230769232
+          }
+        }
+      ]
+    },
+    "lines": 32,
+    "tables": 0,
+    "confidence": null,
+    "flags": [],
+    "usage": {}
+  },
+  "text_start": "5。\nthe legielature of Illinois, but failed at the polls. Yet his vast popularity with\nthose who knew him was manifest. The district consisted of several counties, but the\nunanigous vote of the people of his own country was for Lincoln. Another unsuccessful\nattempt at storekeeping was followed by better luck at surveying, until his horse and\ninstruments were levied upon under execution for the debts of his business venture.\nI have thus gone into detail in sketching his early years, because upon\nthese strange foundations the structure of his great fame and service was built. In the\nplace of a sc"
+}

@@ -124,7 +124,9 @@ def attachment(name: str) -> dict[str, str]:
     safe = set(".-_ ")
     plain = "".join(x if (x.isascii() and x.isalnum()) or x in safe else "_" for x in name)
     return {
-        "Content-Disposition": f"attachment; filename=\"{plain}\"; filename*=UTF-8''{quote(name, safe='')}"
+        "Content-Disposition": (
+            f"attachment; filename=\"{plain}\"; filename*=UTF-8''{quote(name, safe='')}"
+        )
     }
 
 

@@ -183,9 +183,7 @@ def list_members(who: SignedIn) -> list[schemas.MemberView]:
 
 
 @account.delete("/members/{member_id}", status_code=204)
-def remove_member(
-    member_id: uuid.UUID, form: schemas.ConfirmWithPassword, who: SignedIn
-) -> None:
+def remove_member(member_id: uuid.UUID, form: schemas.ConfirmWithPassword, who: SignedIn) -> None:
     """Deletes the person's account with everything in it."""
     service.remove_member(who.user, member_id, form.current_password)
 
