@@ -1,6 +1,7 @@
 .groups { display: grid; gap: 40px; max-width: 980px; }
 .engine { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 24px; padding: 20px; }
 .engine h3 { margin: 0 0 4px; font: 500 17px/1.3 var(--font-text); }
+.engine ul a { display: inline-block; padding: 3px 0; }
 .engine ul { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 10px 0 0; padding: 0; list-style: none; color: var(--p-muted); font-size: 14px; }
 .side { display: flex; align-items: center; align-self: start; justify-content: flex-end; gap: 4px; }
 .step { margin-top: 10px !important; color: #7c3503; font-size: 14px; }

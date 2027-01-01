@@ -3,7 +3,7 @@ WORKDIR /srv/web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci --no-fund --no-audit
 COPY web/ ./
-RUN npm run build
+RUN FOLIOTEXT_BUILD=docker npm run build
 
 FROM node:22-slim
 WORKDIR /srv/web

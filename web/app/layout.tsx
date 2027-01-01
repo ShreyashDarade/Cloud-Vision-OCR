@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { JetBrains_Mono, Schibsted_Grotesk } from "next/font/google";
+import { connection } from "next/server";
 import "@/styles/kit/system.css";
 import "@/styles/kit/cards.css";
 import "@/styles/kit/motion.css";
@@ -30,7 +31,10 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { themeColor: "#0d0b0a", viewportFit: "cover" };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // Every page is made for its request. A page built in advance cannot carry the one-time code in
+  // proxy.ts that allows its scripts to run.
+  await connection();
   return (
     <html
       lang="en"
