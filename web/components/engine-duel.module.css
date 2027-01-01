@@ -1,0 +1,12 @@
+.count { margin: 0 0 24px; color: var(--p-muted); }
+.sides { row-gap: 24px; }
+.sides article { display: flex; flex-direction: column; gap: 20px; padding: 32px; border-radius: 20px; background: var(--p-surface); }
+.sides header { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+.sides h3 { margin: 0; font: 500 24px/1.2 var(--font-display); }
+.sides header span { color: var(--p-muted); font-size: 14px; }
+.sides article > p { margin: 0; flex: 1; font: 400 16px/1.85 var(--font-mono); }
+.sides p span { padding: 2px 0; border-radius: 4px; transition: background-color 120ms ease-out, color 120ms ease-out; }
+.sides p span[data-differs] { color: #ffb066; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.sides p span[data-on] { background: #ff8a2b; color: #1b0c02; text-decoration: none; }
+@media (max-width: 1023px) { .sides article { grid-column: 1 / -1; padding: 24px; } }
+@media (max-width: 639px) { .sides article > p { font-size: 14px; display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; } }

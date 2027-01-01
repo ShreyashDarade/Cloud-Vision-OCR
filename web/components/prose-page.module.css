@@ -1,0 +1,17 @@
+.main { padding-block: calc(var(--nav) + 64px) 112px; }
+.head { max-width: 760px; margin-bottom: 64px; }
+.head h1 { margin: 0; font: var(--display-weight) clamp(38px, 5vw, 60px)/1.05 var(--font-display); letter-spacing: var(--display-tracking); }
+.head p { margin: 20px 0 0; font-size: 20px; line-height: 1.5; color: var(--p-muted); }
+.body { display: grid; gap: 56px; }
+.body section { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 16px 48px; }
+.body h2 { margin: 0; font: var(--display-weight) 26px/1.2 var(--font-display); letter-spacing: -0.02em; }
+.body section > div { display: grid; gap: 14px; max-width: 68ch; line-height: 1.65; }
+.body p, .body ul, .body ol { margin: 0; }
+.body ul, .body ol { padding-left: 20px; display: grid; gap: 8px; }
+.body a { color: inherit; text-underline-offset: 3px; }
+.body pre { margin: 0; padding: 18px 20px; overflow-x: auto; border-radius: 12px; background: var(--p-surface); font: 400 14px/1.65 var(--font-mono); }
+.body code { font-family: var(--font-mono); font-size: 0.92em; }
+.body table { width: 100%; border-collapse: collapse; font-size: 15px; }
+.body th, .body td { padding: 12px 16px 12px 0; text-align: left; vertical-align: top; border-bottom: 1px solid color-mix(in srgb, var(--p-ink) 16%, transparent); }
+.body th { font-weight: 500; }
+@media (max-width: 899px) { .body section { grid-template-columns: 1fr; } .head { margin-bottom: 44px; } }

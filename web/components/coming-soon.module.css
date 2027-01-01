@@ -1,0 +1,6 @@
+.group { display: grid; gap: 12px; }
+.or { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; color: var(--p-muted); font-size: 14px; }
+.or::before, .or::after { content: ""; height: 1px; background: color-mix(in srgb, var(--p-ink) 16%, transparent); }
+.group button { display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 14px; border: 1px solid color-mix(in srgb, var(--p-ink) 20%, transparent); border-radius: 8px; background: none; color: var(--p-ink); font: 400 15px/1 var(--font-text); cursor: not-allowed; }
+.group svg { width: 20px; height: 20px; }
+.group button span { margin-left: auto; padding: 5px 8px; border-radius: 6px; background: var(--p-surface); font-size: 13px; font-weight: 500; }

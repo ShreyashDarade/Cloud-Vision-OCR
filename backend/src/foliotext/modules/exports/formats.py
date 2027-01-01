@@ -95,7 +95,7 @@ def hocr(document: Document, run: Run, pages: list[PageExport]) -> str:
         )
         for line_number, line in enumerate(page.lines, 1):
             out.append(
-                f'<span class="ocr_line" id="line_{number}_{line_number}" title="{place(line.box)}">'
+                f'<span class="ocr_line" id="line_{number}_{line_number}" title="{place(line.box)}">'  # noqa: E501
             )
             for word_number, word in enumerate(line.words, 1):
                 score = (

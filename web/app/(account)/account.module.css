@@ -1,0 +1,11 @@
+.shell { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-height: 100dvh; background: var(--p-bg); color: var(--p-ink); }
+.main { display: grid; grid-template-rows: auto 1fr; padding: 28px clamp(24px, 6vw, 80px) 48px; }
+.logo { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; width: max-content; color: inherit; font-size: 20px; text-decoration: none; }
+.card { align-self: center; width: 100%; max-width: 420px; margin-inline: auto; padding-block: 32px; display: grid; gap: 24px; }
+.card h1 { margin: 0; font: var(--display-weight) 34px/1.12 var(--font-display); letter-spacing: -0.03em; }
+.card > p { margin: 0; line-height: 1.55; }
+.card form { display: grid; gap: 18px; }
+.card a { color: inherit; text-underline-offset: 3px; }
+.picture { position: relative; overflow: hidden; background: #e4dcc4; }
+.picture img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; }
+@media (max-width: 899px) { .shell { grid-template-columns: 1fr; } .picture { display: none; } .card { align-self: start; } }

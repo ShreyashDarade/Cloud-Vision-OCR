@@ -121,10 +121,8 @@ def delete_document(document_id: uuid.UUID, who: Confirmed) -> None:
 
 def attachment(name: str) -> dict[str, str]:
     """A download name in any language, with nothing that could break the header."""
-    plain = "".join(
-        letter if (letter.isascii() and letter.isalnum()) or letter in ".-_ " else "_"
-        for letter in name
-    )
+    safe = set(".-_ ")
+    plain = "".join(x if (x.isascii() and x.isalnum()) or x in safe else "_" for x in name)
     return {
         "Content-Disposition": f"attachment; filename=\"{plain}\"; filename*=UTF-8''{quote(name, safe='')}"
     }

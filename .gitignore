@@ -37,3 +37,6 @@ next-env.d.ts
 .vscode/
 .DS_Store
 Thumbs.db
+/.playwright-mcp/
+/web/.playwright-mcp/
+/shots/

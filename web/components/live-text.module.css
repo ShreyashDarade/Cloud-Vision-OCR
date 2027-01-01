@@ -1,0 +1,4 @@
+.root { position: relative; display: block; }
+.word { display: inline-block; white-space: nowrap; }
+.root [data-letter] { display: inline-block; will-change: auto; }
+.plain { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

@@ -1,0 +1,17 @@
+/* Charcoal, paper and flame. Public and account pages are dark; the workspace is light,
+   because people read documents there for a long time. See DESIGN.md. */
+:root {
+  --p-bg: #0d0b0a; --p-surface: #1a1614; --p-ink: #f7f1ea; --p-muted: #b9aea4;
+  --p-accent: #ff8a2b; --p-accent-ink: #1b0c02; --p-action: #ff8a2b; --p-action-ink: #1b0c02;
+  --p-inv-bg: #f4f2ef; --p-inv-surface: #e7e3de; --p-inv-ink: #1b1715; --p-inv-muted: #655c55;
+  --p-inv-accent: #a83f08; --p-inv-accent-ink: #ffffff; --p-inv-action: #a83f08; --p-inv-action-ink: #ffffff;
+  --problem: #ff9d8c; --problem-ground: #3a1712;
+  --font-display: var(--font-schibsted), system-ui, sans-serif;
+  --font-text: var(--font-schibsted), system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, Consolas, monospace;
+  --display-weight: 500;
+  --display-tracking: -0.035em;
+  --display-tracking-xl: -0.042em;
+  --ly-scale: 0.98;
+  color-scheme: dark;
+}

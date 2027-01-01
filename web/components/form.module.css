@@ -1,0 +1,20 @@
+.field { display: grid; gap: 6px; }
+.field label { font-size: 14px; font-weight: 500; }
+.box { position: relative; display: grid; }
+.box input {
+  height: 48px; width: 100%; padding: 0 14px; border: 1px solid color-mix(in srgb, var(--p-ink) 45%, transparent);
+  border-radius: 8px; background: var(--p-surface); color: var(--p-ink); font: 400 16px/1 var(--font-text);
+}
+.box:has(button) input { padding-right: 72px; }
+.box input:focus-visible { outline: 2px solid var(--p-action); outline-offset: 1px; }
+.box input[aria-invalid="true"] { border-color: var(--problem); }
+.box button { position: absolute; right: 4px; top: 4px; height: 40px; min-width: 56px; border: 0; border-radius: 6px; background: none; color: var(--p-ink); font: 500 14px/1 var(--font-text); cursor: pointer; }
+.box button:hover { background: color-mix(in srgb, var(--p-ink) 12%, transparent); }
+.hint, .error { margin: 0; font-size: 14px; line-height: 1.45; }
+.hint { color: var(--p-muted); }
+.error { color: var(--problem); }
+.submit { width: 100%; justify-content: center; }
+.submit[aria-disabled="true"] { opacity: 0.7; cursor: progress; }
+.problem, .good { margin: 0; padding: 12px 14px; border-radius: 8px; font-size: 15px; line-height: 1.45; }
+.problem { background: var(--problem-ground); color: var(--problem); }
+.good { background: var(--p-surface); }
