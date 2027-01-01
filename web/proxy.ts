@@ -10,6 +10,7 @@ export function proxy(request: NextRequest) {
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' blob: data:",
     "font-src 'self'",
+    "media-src 'self'",
     `connect-src 'self'${development ? " ws:" : ""}`,
     "object-src 'none'",
     "base-uri 'none'",
@@ -31,4 +32,4 @@ export function proxy(request: NextRequest) {
   return response;
 }
 
-export const config = { matcher: ["/((?!api/|_next/static|_next/image|samples/|kit/|favicon).*)"] };
+export const config = { matcher: ["/((?!api/|_next/static|_next/image|samples/|fire/|kit/|favicon).*)"] };

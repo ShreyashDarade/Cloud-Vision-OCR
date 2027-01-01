@@ -1,293 +1,198 @@
 /**
- * A small fluid simulation of fire, run on the graphics card.
+ * Draws filmed fire. The footage was shot on black, so its light is added to the page.
  *
- * Heat rises and drags the air with it, the air swirls, and heat cools into nothing. A bed of
- * embers burns along the bottom. The pointer is fuel: it feeds the bed below it and burns by
- * itself, more strongly the longer it stays and the faster it moves.
+ * The bed is a strip of flames that repeats across the width. Near the pointer it grows taller and
+ * leans with the movement. A second filmed flame burns at the pointer,
+ * bending behind it the way a torch does when it is carried.
  */
 
 const VERTEX = `#version 300 es
 in vec2 corner; out vec2 uv;
 void main() { uv = corner * 0.5 + 0.5; gl_Position = vec4(corner, 0.0, 1.0); }`;
 
-const HEAD = `#version 300 es
-precision highp float; precision highp sampler2D;
-in vec2 uv; out vec4 result; uniform vec2 texel; uniform float aspect;`;
+const FRAGMENT = `#version 300 es
+precision highp float;
+in vec2 uv; out vec4 result;
+uniform sampler2D film;
+uniform vec2 size;      // of the canvas, in layout pixels
+uniform vec2 hand;      // pointer, in layout pixels from the bottom left
+uniform vec2 lean;      // how far the flame's tip trails behind its base
+uniform float fuel;     // 0 to 1.4: how well the pointer's flame has caught
+uniform float catching; // 0 to 1: the fire catching as the page opens
+uniform vec2 words;     // right and bottom edge of the headline
+uniform float time;
 
-const NOISE = `
-float hash(vec2 p) { p = fract(p * vec2(234.34, 435.345)); p += dot(p, p + 34.23); return fract(p.x * p.y); }
-float noise(vec2 p) {
-  vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
-}
-float layers(vec2 p) { return noise(p) * 0.55 + noise(p * 2.1 + 7.3) * 0.3 + noise(p * 4.3 + 1.7) * 0.15; }`;
+const float BED = 1596.0 / 1920.0;
 
-const SHADERS = {
-  advect: `${HEAD} uniform sampler2D velocity, source; uniform float dt, keep, loss; uniform vec4 words;
-void main() {
-  vec2 from = uv - dt * texture(velocity, uv).xy * vec2(1.0 / aspect, 1.0);
-  // Losing a fixed amount, not only a share, is what gives flames their points.
-  vec4 moved = texture(source, from) * keep;
-  // Flames die quickly where the words are, so the words stay readable.
-  float reading = smoothstep(words.x + 0.12, words.x - 0.08, uv.x) * smoothstep(words.y - 0.06, words.y + 0.08, uv.y);
-  result = sign(moved) * max(abs(moved) - loss * dt * (1.0 + 7.0 * reading), 0.0);
-}`,
-  feed: `${HEAD} uniform sampler2D source; uniform float time, dt; uniform vec4 pointer; uniform float fuel;${NOISE}
-void main() {
-  vec4 now = texture(source, uv);
-  float x = uv.x * aspect;
-  float embers = layers(vec2(x * 4.5, time * 0.5)) * layers(vec2(x * 15.0 + 4.0, time * 1.6));
-  // Low behind the words on the left, higher on the right.
-  embers *= mix(0.62, 1.0, smoothstep(0.25, 0.7, uv.x));
-  float near = exp(-pow((x - pointer.x * aspect) * 4.5, 2.0)) * fuel * smoothstep(0.8, 0.0, pointer.y);
-  float bed = smoothstep(0.03, 0.0, uv.y) * smoothstep(0.17, 0.42, embers + near * 0.17) * (0.9 + near * 0.42);
-  vec2 away = vec2((uv.x - pointer.x) * aspect, uv.y - pointer.y);
-  float flicker = 0.6 + 0.7 * layers(vec2(x * 14.0, uv.y * 14.0 - time * 5.0));
-  float log = exp(-dot(away, away) / 0.0006) * fuel * flicker;
-  now.r = max(now.r, bed);
-  now.r = min(now.r + log * dt * 10.0, max(now.r, 1.12));
-  result = now;
-}`,
-  force: `${HEAD} uniform sampler2D velocity, heat; uniform float dt, time; uniform vec4 pointer; uniform float fuel;${NOISE}
-float curl(vec2 at) {
-  return texture(velocity, at + vec2(texel.x, 0)).y - texture(velocity, at - vec2(texel.x, 0)).y
-       - texture(velocity, at + vec2(0, texel.y)).x + texture(velocity, at - vec2(0, texel.y)).x;
+vec3 light(vec2 at) {
+  vec3 c = texture(film, at).rgb;
+  // The film's black is not quite black, and its brightest parts are pinkish.
+  c = max(c - 0.035, 0.0) * 1.036;
+  float heat = max(c.r, max(c.g, c.b));
+  return c * mix(vec3(1.0), vec3(1.06, 0.93, 0.66), smoothstep(0.35, 1.0, heat));
 }
-void main() {
-  vec2 v = texture(velocity, uv).xy;
-  float t = texture(heat, uv).r;
-  float here = curl(uv);
-  vec2 slope = vec2(abs(curl(uv + vec2(0, texel.y))) - abs(curl(uv - vec2(0, texel.y))),
-                    abs(curl(uv - vec2(texel.x, 0))) - abs(curl(uv + vec2(texel.x, 0))));
-  v += slope / (length(slope) + 1e-4) * here * dt * 16.0;
-  v.y += t * dt * 2.1;
-  v.x += (layers(vec2(uv.x * aspect * 9.0, uv.y * 7.0 - time * 1.5)) - 0.5) * t * dt * 9.0;
-  vec2 away = vec2((uv.x - pointer.x) * aspect, uv.y - pointer.y);
-  v += pointer.zw * exp(-dot(away, away) / 0.009) * dt * 13.0;
-  result = vec4(clamp(v, -2.5, 2.5) * (1.0 - 0.9 * dt), 0.0, 1.0);
-}`,
-  divergence: `${HEAD} uniform sampler2D velocity;
-void main() {
-  float l = texture(velocity, uv - vec2(texel.x, 0)).x, r = texture(velocity, uv + vec2(texel.x, 0)).x;
-  float b = texture(velocity, uv - vec2(0, texel.y)).y, t = texture(velocity, uv + vec2(0, texel.y)).y;
-  result = vec4(0.5 * (r - l + t - b), 0.0, 0.0, 1.0);
-}`,
-  pressure: `${HEAD} uniform sampler2D pressure, divergence;
-void main() {
-  float l = texture(pressure, uv - vec2(texel.x, 0)).x, r = texture(pressure, uv + vec2(texel.x, 0)).x;
-  float b = texture(pressure, uv - vec2(0, texel.y)).x, t = texture(pressure, uv + vec2(0, texel.y)).x;
-  result = vec4((l + r + b + t - texture(divergence, uv).x) * 0.25, 0.0, 0.0, 1.0);
-}`,
-  subtract: `${HEAD} uniform sampler2D pressure, velocity;
-void main() {
-  float l = texture(pressure, uv - vec2(texel.x, 0)).x, r = texture(pressure, uv + vec2(texel.x, 0)).x;
-  float b = texture(pressure, uv - vec2(0, texel.y)).x, t = texture(pressure, uv + vec2(0, texel.y)).x;
-  result = vec4(texture(velocity, uv).xy - 0.5 * vec2(r - l, t - b), 0.0, 1.0);
-}`,
-  show: `${HEAD} uniform sampler2D heat, velocity; uniform float time;${NOISE}
-// Colours of burning gas, from barely glowing to white hot.
-vec3 flame(float t) {
-  vec3 c = mix(vec3(0.0), vec3(0.17, 0.012, 0.002), smoothstep(0.02, 0.14, t));
-  c = mix(c, vec3(0.62, 0.075, 0.008), smoothstep(0.1, 0.32, t));
-  c = mix(c, vec3(0.98, 0.3, 0.025), smoothstep(0.27, 0.52, t));
-  c = mix(c, vec3(1.0, 0.62, 0.13), smoothstep(0.5, 0.8, t));
-  return mix(c, vec3(1.0, 0.93, 0.7), smoothstep(0.82, 1.25, t));
-}
-void main() {
-  vec2 p = vec2(uv.x * aspect, uv.y);
-  vec2 air = texture(velocity, uv).xy;
-  // Fine turbulence, too small for the simulation, carried along by the air.
-  vec2 drift = p * vec2(13.0, 8.0) - vec2(air.x * 0.5, time * 2.1);
-  float coarse = layers(drift), fine = layers(drift * 2.7 + coarse * 1.8);
-  vec2 bend = (vec2(coarse, fine) - 0.5) * vec2(0.014, 0.02);
-  float body = texture(heat, uv + bend).r;
-  // Thin flame is torn into wisps. The hot core stays whole.
-  float torn = body - (1.0 - 0.62 * smoothstep(0.35, 0.95, body)) * (fine * 0.36 + coarse * 0.14) * smoothstep(0.0, 0.12, uv.y);
-  float t = max(torn, 0.0) * (0.7 + 0.52 * fine);
-  float glow = textureLod(heat, uv, 3.5).r * 0.14 + textureLod(heat, uv, 5.0).r * 0.3 + textureLod(heat, uv, 6.5).r * 0.5;
-  vec3 c = vec3(0.051, 0.043, 0.039) + vec3(0.38, 0.085, 0.018) * glow + flame(t);
-  c = c / (1.0 + max(max(c.r, c.g), c.b) * 0.12) * 1.1;
-  result = vec4(c + (hash(uv * 913.0 + fract(time)) - 0.5) / 200.0, 1.0);
-}`,
-} as const;
 
-type Pass = { program: WebGLProgram; at: (name: string) => WebGLUniformLocation | null };
-type Target = { texture: WebGLTexture; buffer: WebGLFramebuffer; width: number; height: number };
-type Pair = { read: Target; write: Target; swap: () => void };
+vec3 bed(vec2 place, float base, float shift) {
+  // Lower behind the words, higher on the free side. Only the height changes, never the width.
+  float tall = base * mix(0.6, 1.0, smoothstep(0.15, 0.7, uv.x));
+  float near = exp(-pow((place.x - hand.x) / 210.0, 2.0)) * fuel * smoothstep(size.y * 0.95, size.y * 0.1, hand.y);
+  tall *= mix(0.3, 1.0, catching) * (1.0 + near * 0.62);
+  float up = place.y / tall;
+  if (up > 1.0) return vec3(0.0);
+  // Flames lean with the hand, more towards their tips.
+  float x = place.x - lean.x * near * 1.1 * up * up + shift;
+  float wide = base * 0.86 * 1596.0 / 576.0;
+  float across = fract(x / wide);
+  vec3 c = light(vec2(clamp(across, 0.0008, 0.9992) * BED, 1.0 - up * 0.985 - 0.008));
+  return c * smoothstep(1.0, 0.8, up) * (1.0 + near * 0.3);
+}
+
+vec3 torch(vec2 place, float scale, float mirror, vec2 offset) {
+  float tall = 430.0 * scale * (0.35 + 0.65 * min(fuel, 1.3)), wide = tall * 324.0 / 576.0;
+  vec2 from = place - hand - offset;
+  float up = from.y / tall + 0.06;
+  if (up < 0.0 || up > 1.0 || fuel < 0.02) return vec3(0.0);
+  float bend = up * up;
+  float x = (from.x - lean.x * bend * scale) / (wide * mix(0.62, 1.0, up)) * mirror + 0.5;
+  if (x < 0.0 || x > 1.0) return vec3(0.0);
+  vec3 c = light(vec2(BED + clamp(x, 0.004, 0.996) * (1.0 - BED), 1.0 - clamp(up, 0.004, 0.996)));
+  // The film is cut off at its sides and foot. Fade those edges out.
+  float edge = smoothstep(0.0, 0.2, x) * smoothstep(1.0, 0.8, x) * smoothstep(0.0, 0.13, up) * smoothstep(1.0, 0.8, up);
+  return c * edge * min(fuel * 1.3, 1.25);
+}
+
+void main() {
+  vec2 place = uv * size;
+  float tall = clamp(size.y * 0.47, 250.0, 480.0);
+  // Two layers of the same film at different sizes, so the eye finds no pattern.
+  vec3 fire = bed(place, tall, 130.0) + bed(place, tall * 0.6, size.x * 0.41) * 0.7;
+  fire += torch(place, 1.0, 1.0, vec2(0.0)) + torch(place, 0.66, -1.0, vec2(-16.0, 4.0)) * 0.75;
+
+  // Fire lights the dark around it.
+  float pulse = 0.92 + 0.08 * sin(time * 9.0) * sin(time * 5.3 + 1.0);
+  float foot = exp(-place.y / (size.y * 0.24)) * catching * mix(0.45, 1.0, uv.x);
+  float around = exp(-length((place - hand - vec2(0.0, 90.0)) / vec2(1.0, 1.25)) / 190.0) * fuel;
+  vec3 ground = vec3(0.051, 0.043, 0.039) + vec3(0.3, 0.085, 0.018) * (foot * 0.62 + around * 0.5) * pulse;
+
+  // Keep the headline readable.
+  float reading = smoothstep(words.x + 90.0, words.x - 40.0, place.x) * smoothstep(words.y - 50.0, words.y + 30.0, place.y);
+  fire *= 1.0 - 0.8 * reading;
+  result = vec4(ground + fire * pulse * mix(0.5, 1.0, catching), 1.0);
+}`;
 
 export type Fire = {
+  film: HTMLVideoElement;
   point: (x: number, y: number) => void;
   leave: () => void;
-  burst: (x: number, y: number) => void;
+  burst: () => void;
+  /** Fully alight at once, for a still picture. */
+  light: () => void;
   step: (seconds: number) => void;
   resize: () => void;
-  /** Right and bottom edge of the text, 0 to 1 from the bottom left. */
   keepClear: (right: number, bottom: number) => void;
+  /** Where the flame really is: it lags a little behind the pointer. */
+  at: () => { x: number; y: number; fuel: number };
   stop: () => void;
 };
 
-export function startFire(canvas: HTMLCanvasElement): Fire | null {
-  const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false, powerPreference: "low-power" });
-  if (!gl || !gl.getExtension("EXT_color_buffer_float")) return null;
+export function startFire(canvas: HTMLCanvasElement, source: string): Fire | null {
+  const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false });
+  if (!gl) return null;
 
-  const compile = (kind: number, source: string) => {
+  const program = gl.createProgram();
+  for (const [kind, code] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]] as const) {
     const shader = gl.createShader(kind);
-    if (!shader) throw new Error("no shader");
-    gl.shaderSource(shader, source);
+    if (!shader) return null;
+    gl.shaderSource(shader, code);
     gl.compileShader(shader);
-    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader) ?? "shader");
-    return shader;
-  };
-  const makePass = (fragment: string): Pass => {
-    const program = gl.createProgram();
-    gl.attachShader(program, compile(gl.VERTEX_SHADER, VERTEX));
-    gl.attachShader(program, compile(gl.FRAGMENT_SHADER, fragment));
-    gl.bindAttribLocation(program, 0, "corner");
-    gl.linkProgram(program);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error("link");
-    const found = new Map<string, WebGLUniformLocation | null>();
-    return {
-      program,
-      at: (name) => {
-        if (!found.has(name)) found.set(name, gl.getUniformLocation(program, name));
-        return found.get(name) ?? null;
-      },
-    };
-  };
-
-  let passes: Record<keyof typeof SHADERS, Pass>;
-  try {
-    passes = Object.fromEntries(Object.entries(SHADERS).map(([name, source]) => [name, makePass(source)])) as typeof passes;
-  } catch {
-    return null;
+    gl.attachShader(program, shader);
   }
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
+  gl.useProgram(program);
 
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-  gl.enableVertexAttribArray(0);
-  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  const corner = gl.getAttribLocation(program, "corner");
+  gl.enableVertexAttribArray(corner);
+  gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0);
 
-  const target = (width: number, height: number, mips: boolean): Target => {
-    const texture = gl.createTexture();
-    const buffer = gl.createFramebuffer();
-    gl.bindTexture(gl.TEXTURE_2D, texture);
-    gl.texStorage2D(gl.TEXTURE_2D, mips ? Math.floor(Math.log2(Math.max(width, height))) + 1 : 1, gl.RGBA16F, width, height);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mips ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, buffer);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
-    gl.clearColor(0, 0, 0, 1);
-    gl.clear(gl.COLOR_BUFFER_BIT);
-    return { texture, buffer, width, height };
-  };
-  const pair = (width: number, height: number, mips = false): Pair => {
-    const made: Pair = { read: target(width, height, mips), write: target(width, height, mips), swap: () => undefined };
-    made.swap = () => ([made.read, made.write] = [made.write, made.read]);
-    return made;
-  };
-  const drop = (...targets: Target[]) => {
-    for (const { texture, buffer } of targets) {
-      gl.deleteTexture(texture);
-      gl.deleteFramebuffer(buffer);
-    }
-  };
+  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, 1, 1, 0, gl.RGB, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0]));
+  for (const [name, value] of [
+    [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
+    [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
+  ] as const) gl.texParameteri(gl.TEXTURE_2D, name, value);
 
-  let velocity: Pair, heat: Pair, pressure: Pair, divergence: Target;
-  let aspect = 1;
-  let time = 20;
-  const words = { right: 0, bottom: 1 };
-  const pointer = { x: 0.68, y: 0.3, vx: 0, vy: 0, fuel: 0, wanted: 0 };
+  const film = document.createElement("video");
+  Object.assign(film, { src: source, muted: true, loop: true, playsInline: true, preload: "auto", crossOrigin: "anonymous" });
 
-  function resize() {
+  const where = (name: string) => gl.getUniformLocation(program, name);
+  const spots = { size: where("size"), hand: where("hand"), lean: where("lean"), fuel: where("fuel"), catching: where("catching"), words: where("words"), time: where("time") };
+  const size = { width: 1, height: 1 };
+  const words = { right: 0, bottom: 1e4 };
+  const goal = { x: 0, y: 0, here: false, speed: 0 };
+  const flame = { x: 0, y: 0, lean: 0, swing: 0, fuel: 0 };
+  let [time, catching, shownFrame] = [0, 0, -1];
+
+  const resize = () => {
     const box = canvas.getBoundingClientRect();
     const ratio = Math.min(window.devicePixelRatio || 1, 1.5);
-    const width = Math.max(Math.round(box.width * ratio), 1);
-    const height = Math.max(Math.round(box.height * ratio), 1);
-    if (canvas.width === width && canvas.height === height && velocity) return;
-    canvas.width = width;
-    canvas.height = height;
-    aspect = width / height;
-    if (velocity) drop(velocity.read, velocity.write, heat.read, heat.write, pressure.read, pressure.write, divergence);
-    const size = (rows: number): [number, number] => [Math.max(Math.round(rows * aspect), 2), rows];
-    velocity = pair(...size(144));
-    pressure = pair(...size(144));
-    divergence = target(...size(144), false);
-    heat = pair(...size(360), true);
-  }
+    [size.width, size.height] = [box.width, box.height];
+    canvas.width = Math.max(Math.round(box.width * ratio), 1);
+    canvas.height = Math.max(Math.round(box.height * ratio), 1);
+  };
 
-  function run(pass: Pass, out: Target | null, textures: Record<string, Target>, numbers: Record<string, number | number[]> = {}) {
-    if (!gl) return;
-    gl.useProgram(pass.program);
-    const width = out?.width ?? canvas.width;
-    const height = out?.height ?? canvas.height;
-    gl.viewport(0, 0, width, height);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, out?.buffer ?? null);
-    gl.uniform2f(pass.at("texel"), 1 / width, 1 / height);
-    gl.uniform1f(pass.at("aspect"), aspect);
-    Object.entries(textures).forEach(([name, { texture }], unit) => {
-      gl.activeTexture(gl.TEXTURE0 + unit);
-      gl.bindTexture(gl.TEXTURE_2D, texture);
-      gl.uniform1i(pass.at(name), unit);
-    });
-    for (const [name, value] of Object.entries(numbers)) {
-      if (typeof value === "number") gl.uniform1f(pass.at(name), value);
-      else gl.uniform4f(pass.at(name), value[0] ?? 0, value[1] ?? 0, value[2] ?? 0, value[3] ?? 0);
-    }
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-  }
-
-  function step(seconds: number) {
-    const dt = Math.min(seconds, 1 / 30);
-    time += dt;
-    // Wood takes a moment to catch, and keeps glowing after it is taken away.
-    pointer.fuel += (pointer.wanted - pointer.fuel) * (1 - Math.exp(-dt * (pointer.wanted > pointer.fuel ? 5 : 2)));
-    const at = [pointer.x, pointer.y, pointer.vx, pointer.vy];
-    const both = { pointer: at, fuel: pointer.fuel, time, dt };
-
-    run(passes.force, velocity.write, { velocity: velocity.read, heat: heat.read }, both);
-    velocity.swap();
-    run(passes.advect, velocity.write, { velocity: velocity.read, source: velocity.read }, { dt, keep: 1, loss: 0 });
-    velocity.swap();
-    run(passes.divergence, divergence, { velocity: velocity.read });
-    for (let round = 0; round < 16; round++) {
-      run(passes.pressure, pressure.write, { pressure: pressure.read, divergence });
-      pressure.swap();
-    }
-    run(passes.subtract, velocity.write, { pressure: pressure.read, velocity: velocity.read });
-    velocity.swap();
-    run(passes.advect, heat.write, { velocity: velocity.read, source: heat.read }, { dt, keep: Math.exp(-dt * 0.55), loss: 0.62, words: [words.right, words.bottom] });
-    heat.swap();
-    run(passes.feed, heat.write, { source: heat.read }, both);
-    heat.swap();
-
-    gl!.activeTexture(gl!.TEXTURE0);
-    gl!.bindTexture(gl!.TEXTURE_2D, heat.read.texture);
-    gl!.generateMipmap(gl!.TEXTURE_2D);
-    run(passes.show, null, { heat: heat.read, velocity: velocity.read }, { time });
-
-    const slow = Math.exp(-dt * 7);
-    pointer.vx *= slow;
-    pointer.vy *= slow;
-  }
-
-  resize();
   return {
-    point: (x, y) => {
-      pointer.vx = Math.max(-2, Math.min(2, pointer.vx + (x - pointer.x) * aspect * 9));
-      pointer.vy = Math.max(-2, Math.min(2, pointer.vy + (y - pointer.y) * 9));
-      pointer.x = x;
-      pointer.y = y;
-      pointer.wanted = Math.min(0.75 + Math.hypot(pointer.vx, pointer.vy) * 0.4, 1.25);
-    },
-    leave: () => (pointer.wanted = 0),
-    burst: (x, y) => {
-      Object.assign(pointer, { x, y, fuel: 2.2, vy: 1.4 });
-    },
-    step,
+    film,
     resize,
     keepClear: (right, bottom) => void Object.assign(words, { right, bottom }),
-    stop: () => gl.getExtension("WEBGL_lose_context")?.loseContext(),
+    at: () => ({ x: flame.x, y: flame.y, fuel: flame.fuel }),
+    point: (x, y) => {
+      if (!goal.here && flame.fuel < 0.05) Object.assign(flame, { x, y, lean: 0, swing: 0 });
+      goal.speed += Math.hypot(x - goal.x, y - goal.y);
+      Object.assign(goal, { x, y, here: true });
+    },
+    leave: () => (goal.here = false),
+    burst: () => (flame.fuel = 1.7),
+    light: () => (catching = 1),
+    step: (seconds) => {
+      const dt = Math.min(seconds, 0.05);
+      time += dt;
+      if (film.readyState >= 2) {
+        catching += (1 - catching) * (1 - Math.exp(-dt * 1.1));
+        if (film.currentTime !== shownFrame) {
+          shownFrame = film.currentTime;
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, film);
+        }
+      }
+      const before = flame.x;
+      const follow = 1 - Math.exp(-dt * 17);
+      flame.x += (goal.x - flame.x) * follow;
+      flame.y += (goal.y - flame.y) * follow;
+      // The tip is tied to the base by a loose spring, so it trails, swings past and settles.
+      const pull = -(flame.x - before) / Math.max(dt, 0.004) * 0.2;
+      flame.swing += ((Math.max(-230, Math.min(230, pull)) - flame.lean) * 42 - flame.swing * 7.5) * dt;
+      flame.lean += flame.swing * dt;
+      // Moving air feeds a fire: it burns higher while the hand moves.
+      goal.speed *= Math.exp(-dt * 3.2);
+      const wanted = goal.here ? 0.8 + Math.min(goal.speed / 520, 0.5) : 0;
+      flame.fuel += (wanted - flame.fuel) * (1 - Math.exp(-dt * (wanted > flame.fuel ? 4.5 : 1.9)));
+
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.uniform2f(spots.size, size.width, size.height);
+      gl.uniform2f(spots.hand, flame.x, size.height - flame.y);
+      gl.uniform2f(spots.lean, flame.lean, 0);
+      gl.uniform1f(spots.fuel, flame.fuel);
+      gl.uniform1f(spots.catching, catching);
+      gl.uniform2f(spots.words, words.right, size.height - words.bottom);
+      gl.uniform1f(spots.time, time);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    },
+    stop: () => {
+      film.pause();
+      film.removeAttribute("src");
+      film.load();
+    },
   };
 }

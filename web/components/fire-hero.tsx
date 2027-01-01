@@ -9,7 +9,7 @@ type Spark = { x: number; y: number; vx: number; vy: number; age: number; life: 
 
 const MOST_SPARKS = 190;
 
-/** Fire behind the first screen. The pointer feeds it, a press throws sparks. */
+/** Filmed fire behind the first screen. The pointer carries a flame, and a press throws sparks. */
 export function FireHero() {
   const fireCanvas = useRef<HTMLCanvasElement>(null);
   const sparkCanvas = useRef<HTMLCanvasElement>(null);
@@ -28,7 +28,7 @@ export function FireHero() {
     const pen = overlay?.getContext("2d");
     if (!canvas || !overlay || !area || !pen) return;
 
-    const fire: Fire | null = startFire(canvas);
+    const fire: Fire | null = startFire(canvas, "/fire/flames.mp4");
     if (!fire) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- only the browser knows whether it can draw this
       setWorks(false);
@@ -43,13 +43,14 @@ export function FireHero() {
     let before = 0;
     let visible = true;
     let debt = 0;
+    let drawn = false;
 
     const fit = () => {
       fire.resize();
       const box = overlay.getBoundingClientRect();
       const text = area.querySelector(".hero-text")?.getBoundingClientRect();
       const headline = area.querySelector("h1")?.getBoundingClientRect();
-      if (text && headline) fire.keepClear((headline.right - box.left) / box.width, 1 - (text.bottom - box.top) / box.height);
+      if (text && headline) fire.keepClear(headline.right - box.left, text.bottom - box.top);
       const ratio = Math.min(window.devicePixelRatio || 1, 2);
       [width, height] = [box.width, box.height];
       overlay.width = Math.round(width * ratio);
@@ -79,8 +80,8 @@ export function FireHero() {
       hand.vx *= Math.exp(-dt * 6);
       hand.vy *= Math.exp(-dt * 6);
       for (; debt > 1; debt--) {
-        if (hand.here && Math.random() < 0.72) throwSpark(hand.x + (Math.random() - 0.5) * 34, hand.y - 12, 1.15);
-        else throwSpark(Math.random() * width, height - 10, 1);
+        if (hand.here && Math.random() < 0.6) throwSpark(fire.at().x + (Math.random() - 0.5) * 60, fire.at().y - 60 - Math.random() * 150, 1.1);
+        else throwSpark(Math.random() * width, height - Math.random() * 120, 1);
       }
       for (let index = sparks.length - 1; index >= 0; index--) {
         const spark = sparks[index]!;
@@ -117,7 +118,13 @@ export function FireHero() {
       frame = requestAnimationFrame(tick);
       const dt = Math.min((now - before) / 1000, 0.05);
       before = now;
-      if (!visible || !moving.current || document.hidden) return;
+      const run = visible && moving.current && !document.hidden;
+      if (run && fire.film.paused) void fire.film.play().catch(() => undefined);
+      if (!run && !fire.film.paused) fire.film.pause();
+      if (!run && drawn) return;
+      if (!run && fire.film.readyState < 2) return;
+      if (!run) fire.light();
+      drawn ||= fire.film.readyState >= 2;
       fire.step(dt);
       drawSparks(dt);
     };
@@ -129,12 +136,13 @@ export function FireHero() {
       hand.vx = hand.vx * 0.6 + (x - hand.x) * 14;
       hand.vy = hand.vy * 0.6 + (y - hand.y) * 14;
       Object.assign(hand, { x, y, here: y >= 0 && y <= box.height });
-      return [x / box.width, 1 - y / box.height] as const;
+      return [x, y] as const;
     };
     const move = (event: PointerEvent) => fire.point(...place(event));
     const press = (event: PointerEvent) => {
       if (!moving.current) return;
-      fire.burst(...place(event));
+      fire.point(...place(event));
+      fire.burst();
       for (let count = 0; count < 60; count++) throwSpark(hand.x, hand.y, 2.1);
     };
     const leave = () => {
@@ -161,6 +169,7 @@ export function FireHero() {
     canvas.addEventListener("webglcontextlost", lost);
     return () => {
       cancelAnimationFrame(frame);
+      fire.stop();
       sizes.disconnect();
       views.disconnect();
       area.removeEventListener("pointermove", move);
