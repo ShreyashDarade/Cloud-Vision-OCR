@@ -44,6 +44,13 @@ def enqueue(
     return job.id
 
 
+def is_queued(session: Session, kind: str, payload: dict[str, Any]) -> bool:
+    statement = select(Job.id).where(
+        Job.kind == kind, Job.payload == payload, Job.status != "failed"
+    )
+    return session.scalar(statement.limit(1)) is not None
+
+
 def claim(session: Session, kinds: list[str]) -> Job | None:
     """Take the next job. The account with the least work in progress goes first."""
     current = now()

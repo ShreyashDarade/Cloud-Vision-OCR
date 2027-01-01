@@ -38,6 +38,7 @@ class Settings(BaseSettings):
 
     vault_key_folder: Path | None = None
     liquibase_command: str | None = None
+    tesseract_command: str | None = None
 
     api_host: str = "127.0.0.1"
     api_port: int = 8000

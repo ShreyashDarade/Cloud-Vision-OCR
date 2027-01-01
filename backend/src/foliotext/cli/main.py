@@ -3,6 +3,7 @@
 import subprocess
 import sys
 import time
+from pathlib import Path
 
 import click
 
@@ -32,6 +33,20 @@ def migrate(undo: int | None) -> None:
     except MigrationProblem as problem:
         raise click.ClickException(str(problem)) from None
     click.echo("The last changes were undone." if undo else "The database is up to date.")
+
+
+@cli.command("prove-engine")
+@click.argument("engine_id")
+@click.argument("sample", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option("--source", required=True, help="Where the sample comes from, with its licence.")
+@click.option("--language", "-l", multiple=True, default=["en"])
+def prove_engine(engine_id: str, sample: Path, source: str, language: tuple[str, ...]) -> None:
+    """Run an installed engine on a real page and keep the result as evidence."""
+    from foliotext.modules.engines.prove import record_evidence
+
+    evidence = record_evidence(engine_id, sample, source, list(language))
+    click.echo(f"{engine_id} {evidence.engine_version} read the page in {evidence.seconds} s.")
+    click.echo(evidence.text_start)
 
 
 @cli.group()

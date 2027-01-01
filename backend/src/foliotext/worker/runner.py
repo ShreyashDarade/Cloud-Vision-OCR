@@ -13,8 +13,17 @@ from foliotext.core.database import now, transaction
 from foliotext.core.logging import get_logger, set_up_logging
 from foliotext.core.rate_limiter import remove_old_limits
 from foliotext.core.storage import get_storage
+from foliotext.core.work_folder import remove_abandoned_folders
 from foliotext.modules.accounts import repository as accounts
 from foliotext.modules.accounts.emails import send_account_mail
+from foliotext.modules.documents import service as documents
+from foliotext.modules.engines.service import give_up_installing, install_engine
+from foliotext.modules.recognition.reader import (
+    give_up_inspecting,
+    give_up_reading,
+    inspect_document,
+    read_document,
+)
 
 log = get_logger("worker")
 
@@ -32,6 +41,8 @@ def delete_files(payload: dict[str, Any]) -> None:
 
 def tidy_up(_payload: dict[str, Any] | None = None) -> None:
     remove_old_limits()
+    remove_abandoned_folders(older_than_hours=12)
+    documents.delete_due()
     with transaction() as session:
         accounts.delete_expired(session, tokens_before=now() - timedelta(days=7))
 
@@ -39,9 +50,17 @@ def tidy_up(_payload: dict[str, Any] | None = None) -> None:
 HANDLERS: dict[str, Callable[[dict[str, Any]], None]] = {
     "mail": send_account_mail,
     "delete_files": delete_files,
+    "install_engine": install_engine,
+    "fetch_link": documents.fetch_link,
+    "inspect_document": inspect_document,
+    "read_document": read_document,
 }
 # Called when a job has used all its attempts, so nothing stays "in progress" for ever.
-ON_FAILURE: dict[str, Callable[[dict[str, Any]], None]] = {}
+ON_FAILURE: dict[str, Callable[[dict[str, Any]], None]] = {
+    "install_engine": give_up_installing,
+    "inspect_document": give_up_inspecting,
+    "read_document": give_up_reading,
+}
 
 
 def _work(job: jobs.Job) -> None:

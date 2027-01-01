@@ -1,5 +1,6 @@
 """Where documents and page images are kept."""
 
+import io
 import os
 import shutil
 import tempfile
@@ -12,6 +13,7 @@ from foliotext.core.config import get_settings
 
 class Storage(Protocol):
     def put(self, key: str, source: Path) -> None: ...
+    def put_stream(self, key: str, content: BinaryIO) -> None: ...
     def put_bytes(self, key: str, content: bytes) -> None: ...
     def open(self, key: str) -> BinaryIO: ...
     def fetch(self, key: str, target: Path) -> None: ...
@@ -34,14 +36,12 @@ class FolderStorage:
 
     def put(self, key: str, source: Path) -> None:
         with source.open("rb") as content:
-            self._write(key, content)
+            self.put_stream(key, content)
 
     def put_bytes(self, key: str, content: bytes) -> None:
-        import io
+        self.put_stream(key, io.BytesIO(content))
 
-        self._write(key, io.BytesIO(content))
-
-    def _write(self, key: str, content: BinaryIO) -> None:
+    def put_stream(self, key: str, content: BinaryIO) -> None:
         target = self._path(key)
         target.parent.mkdir(parents=True, exist_ok=True)
         # A crash must never leave half a file under its final name.

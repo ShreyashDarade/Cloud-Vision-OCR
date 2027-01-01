@@ -1,0 +1,17 @@
+[project]
+name = "foliotext-runtime-onnx"
+version = "1.0.0"
+description = "Isolated runtime for engines that use ONNX Runtime"
+requires-python = ">=3.11,<3.13"
+dependencies = [
+    "numpy>=1.26",
+    "onnxruntime>=1.20",
+    "opencv-python-headless>=4.10",
+    "pillow>=11.0",
+    "rapidocr==3.10.1",
+]
+
+[tool.uv]
+package = false
+# rapidocr asks for the desktop build of OpenCV, which needs a display on Linux.
+override-dependencies = ["opencv-python ; sys_platform == 'never'"]

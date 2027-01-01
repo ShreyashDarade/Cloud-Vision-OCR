@@ -19,6 +19,10 @@ from foliotext.core.logging import get_logger, set_up_logging
 from foliotext.modules.accounts.routes import account, auth, public
 from foliotext.modules.accounts.service import prepare_setup_code
 from foliotext.modules.api_keys.routes import router as api_key_routes
+from foliotext.modules.documents.routes import router as document_routes
+from foliotext.modules.engines.routes import catalogue
+from foliotext.modules.exports.routes import router as export_routes
+from foliotext.modules.recognition.routes import router as run_routes
 
 log = get_logger("http")
 REQUESTS = Counter("foliotext_requests_total", "Requests", ["method", "route", "status"])
@@ -139,7 +143,16 @@ def create_app() -> FastAPI:
         )
 
     api = APIRouter(prefix="/api/v1")
-    for router in (public, auth, account, api_key_routes):
+    for router in (
+        public,
+        auth,
+        account,
+        api_key_routes,
+        catalogue,
+        document_routes,
+        run_routes,
+        export_routes,
+    ):
         api.include_router(router)
     app.include_router(api)
     return app
