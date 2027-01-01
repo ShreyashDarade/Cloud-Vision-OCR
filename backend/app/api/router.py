@@ -4,6 +4,8 @@ from fastapi import APIRouter
 
 from app.modules.accounts import routes as accounts
 from app.modules.api_keys import routes as api_keys
+from app.modules.billing import routes as billing
+from app.modules.billing.plans import is_on as payments_are_on
 from app.modules.connections import routes as connections
 from app.modules.connectors import routes as connectors
 from app.modules.documents import routes as documents
@@ -23,3 +25,5 @@ api_router.include_router(connectors.computer)
 api_router.include_router(documents.router)
 api_router.include_router(recognition.router)
 api_router.include_router(exports.router)
+if payments_are_on():
+    api_router.include_router(billing.router)

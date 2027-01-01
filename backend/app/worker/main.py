@@ -16,6 +16,7 @@ from app.core.storage import get_storage
 from app.core.work_folder import remove_abandoned_folders
 from app.modules.accounts import repository as accounts
 from app.modules.accounts.emails import send_account_mail
+from app.modules.billing import service as billing
 from app.modules.connections import service as connections
 from app.modules.connectors import service as connectors
 from app.modules.documents import service as documents
@@ -47,6 +48,7 @@ def tidy_up(_payload: dict[str, Any] | None = None) -> None:
     repair_installs()
     documents.delete_due()
     connectors.delete_old()
+    billing.look_after()
     with transaction() as session:
         accounts.delete_expired(session, tokens_before=now() - timedelta(days=7))
 
@@ -56,6 +58,7 @@ HANDLERS: dict[str, Callable[[dict[str, Any]], None]] = {
     "delete_files": delete_files,
     "install_engine": install_engine,
     "fetch_link": documents.fetch_link,
+    "cancel_subscription": billing.cancel_now,
     "inspect_document": inspect_document,
     "read_document": read_document,
     "read_with_provider": read_document,

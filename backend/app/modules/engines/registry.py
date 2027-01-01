@@ -7,6 +7,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
+from app.core.config import get_settings
 from app.modules.engines.settings import EngineSettings, all_engines
 
 EVIDENCE_FOLDER = Path(__file__).parent / "evidence"
@@ -34,5 +35,12 @@ def evidence_for(engine_id: str) -> Evidence | None:
     return Evidence.model_validate(json.loads(path.read_text(encoding="utf-8")))
 
 
+def allowed_here(engine: EngineSettings) -> bool:
+    """A public server would be giving these models to others, which their licences restrict or
+    say nothing about. On a private server they are for its own people."""
+    licence = engine.licence.kind if engine.licence else "open"
+    return get_settings().mode == "private" or licence in ("open", "attribution")
+
+
 def offered() -> list[EngineSettings]:
-    return [engine for engine in all_engines().values() if evidence_for(engine.id)]
+    return [e for e in all_engines().values() if evidence_for(e.id) and allowed_here(e)]

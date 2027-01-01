@@ -66,6 +66,7 @@ easyocr:
       packages: ["easyocr==1.7.2"]
       leave_out: [opencv-python]
       version_of: easyocr
+      uses_torch: true
       create: { call: easyocr.Reader, languages_as: lang_list, with: { gpu: false } }
       read: { image: rgb, method: readtext }
   answer: { from: "*", box: "0", text: "1", confidence: "2" }
@@ -82,10 +83,11 @@ paddleocr:
   links: { Source code: "https://github.com/PaddlePaddle/PaddleOCR" }
   run:
     library:
-      packages: ["paddleocr==3.8.0", "paddlepaddle==3.3.1"]
+      packages: ["paddleocr==3.8.0", "onnxruntime==1.32.0"]
       version_of: paddleocr
-      # Uncurling pages harms flat scans, and turning is done before the engine sees the page.
-      create: { call: paddleocr.PaddleOCR, with: { use_doc_orientation_classify: false, use_doc_unwarping: false, use_textline_orientation: false } }
+      # Uncurling pages harms flat scans, and turning is done before the engine sees the page. The
+      # ONNX form of the models is faster on a processor than Paddle's own, and much smaller.
+      create: { call: paddleocr.PaddleOCR, with: { engine: onnxruntime, use_doc_orientation_classify: false, use_doc_unwarping: false, use_textline_orientation: false } }
       read: { image: bgr, method: predict, first: true, keep: [rec_polys, rec_texts, rec_scores] }
   answer: { join: [rec_polys, rec_texts, rec_scores], box: "0", text: "1", confidence: "2" }
 
@@ -103,3 +105,107 @@ tesseract:
   run:
     program: { command: tesseract, usual_places: ["{PROGRAMFILES}/Tesseract-OCR/tesseract.exe"] }
   answer: { from: lines.*, box: box, text: text, confidence: confidence, words: { from: words, text: text, confidence: confidence, box: box }, units: share }
+
+doctr:
+  name: docTR
+  maker: Mindee
+  family: neural
+  summary: Finds and reads words with PyTorch models. Good on dense printed documents.
+  licence: { kind: undeclared, code: Apache-2.0, url: "https://github.com/mindee/doctr/blob/main/LICENSE", note: "The code is Apache-2.0. No licence is published for the model files." }
+  needs: { memory_mb: 4096, download_mb: 900 }
+  abilities: { positions: word, confidence: true, handwriting: unknown, languages: "Languages in Latin letters" }
+  input: { dpi: 200, longest_side: 4000 }
+  limits: ["Latin letters only.", "OnnxTR runs the same models with a much smaller download."]
+  links: { Source code: "https://github.com/mindee/doctr", Documentation: "https://mindee.github.io/doctr/" }
+  run:
+    library:
+      packages: ["python-doctr==1.2.0", "opencv-python-headless>=4.10"]
+      leave_out: [opencv-python]
+      version_of: python-doctr
+      uses_torch: true
+      create: { call: doctr.models.ocr_predictor, with: { det_arch: fast_base, reco_arch: crnn_vgg16_bn, pretrained: true } }
+      read: { image: rgb, as_list: true, then: export }
+  answer:
+    from: pages.0.blocks.*.lines.*
+    box: geometry
+    words: { from: words, text: value, confidence: confidence, box: geometry }
+    units: share
+
+docling:
+  name: Docling
+  maker: IBM and the Docling project
+  family: framework
+  summary: Understands the layout of a page and writes it as Markdown, with headings and tables.
+  licence: { kind: open, code: MIT, models: "Apache-2.0 and CDLA-Permissive-2.0", url: "https://github.com/docling-project/docling/blob/main/LICENSE" }
+  needs: { memory_mb: 6144, download_mb: 1900 }
+  abilities: { positions: none, confidence: false, handwriting: no, tables: true, languages: "Chinese, English and other languages in Latin letters" }
+  input: { dpi: 200, longest_side: 4200 }
+  links: { Source code: "https://github.com/docling-project/docling", Documentation: "https://docling-project.github.io/docling/" }
+  run:
+    library:
+      packages: ["docling==2.159.2", "rapidocr==3.10.1", "onnxruntime==1.32.0", "opencv-python-headless>=4.10"]
+      leave_out: [opencv-python]
+      version_of: docling
+      uses_torch: true
+      create: { call: docling.document_converter.DocumentConverter }
+      read: { image: file, method: convert, then: document.export_to_markdown }
+  answer: { whole_text: ".", is_markdown: true }
+
+pp_structure:
+  name: PP-StructureV3
+  maker: PaddlePaddle
+  family: framework
+  summary: PaddleOCR with layout. Writes headings, paragraphs and tables as Markdown.
+  licence: { kind: open, code: Apache-2.0, models: Apache-2.0, url: "https://github.com/PaddlePaddle/PaddleOCR/blob/main/LICENSE" }
+  needs: { memory_mb: 8192, download_mb: 1500 }
+  abilities: { positions: none, confidence: false, handwriting: limited, tables: true, languages: "50 languages with one model" }
+  input: { dpi: 200, longest_side: 4000 }
+  links: { Source code: "https://github.com/PaddlePaddle/PaddleOCR", Documentation: "https://www.paddleocr.ai/latest/en/version3.x/pipeline_usage/PP-StructureV3.html" }
+  run:
+    library:
+      packages: ["paddleocr[doc-parser]==3.8.0", "onnxruntime==1.32.0"]
+      version_of: paddleocr
+      create: { call: paddleocr.PPStructureV3, with: { engine: onnxruntime, use_doc_orientation_classify: false, use_doc_unwarping: false, use_textline_orientation: false, use_formula_recognition: false, use_chart_recognition: false, use_seal_recognition: false } }
+      read: { image: bgr, method: predict, first: true, then: markdown }
+  answer: { whole_text: markdown_texts, is_markdown: true }
+
+mineru:
+  name: MinerU
+  maker: OpenDataLab
+  family: framework
+  summary: Turns reports, papers and books into Markdown, with tables and formulas.
+  licence: { kind: attribution, code: MinerU Open Source License, models: Apache-2.0, url: "https://github.com/opendatalab/MinerU/blob/master/LICENSE.md", note: "An online service must say that it uses MinerU. A commercial licence is needed above 100 million users or 20 million dollars a month." }
+  needs: { memory_mb: 6144, download_mb: 1200 }
+  abilities: { positions: none, confidence: false, handwriting: limited, tables: true, languages: "Over 80" }
+  input: { dpi: 200, longest_side: 4000 }
+  links: { Source code: "https://github.com/opendatalab/MinerU", Documentation: "https://opendatalab.github.io/MinerU/" }
+  run:
+    library:
+      packages: ["mineru==4.5.8", "opencv-python-headless>=4.10"]
+      leave_out: [opencv-python]
+      version_of: mineru
+      # "basic" reads with small models. The higher levels start a language model of their own.
+      create: { call: mineru.parser.MinerUParser, with: { tier: basic, parse_mode: ocr, image_analysis: false } }
+      read: { image: file, method: parse, then: markdown }
+  answer: { whole_text: ".", is_markdown: true }
+
+marker:
+  name: Marker
+  maker: Datalab
+  family: framework
+  summary: Turns pages into clean Markdown with a small, fast model.
+  licence: { kind: restricted, code: Apache-2.0, models: Modified OpenRAIL-M, url: "https://github.com/datalab-to/surya/blob/master/MODEL_LICENSE", note: "Free for research, personal use and organisations under 5 million dollars in revenue and funding. Not for a product that competes with Datalab." }
+  needs: { memory_mb: 6144, download_mb: 900 }
+  abilities: { positions: none, confidence: false, handwriting: unknown, tables: true, languages: "Over 90" }
+  input: { dpi: 200, longest_side: 4000 }
+  limits: ["Only on a private server, because of its licence."]
+  links: { Source code: "https://github.com/datalab-to/marker" }
+  run:
+    library:
+      packages: ["marker-pdf==2.2.1", "onnxruntime==1.32.0", "opencv-python-headless>=4.10"]
+      leave_out: [opencv-python]
+      version_of: marker-pdf
+      uses_torch: true
+      create: { call: marker.converters.pdf.PdfConverter, with: { artifact_dict: { call: marker.models.create_model_dict } } }
+      read: { image: file, then: markdown }
+  answer: { whole_text: ".", is_markdown: true }

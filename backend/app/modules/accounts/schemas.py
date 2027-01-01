@@ -87,6 +87,7 @@ class AccountView(BaseModel):
     email_confirmed: bool
     auto_delete_days: int | None
     default_engine: str | None
+    payments: bool
     created_at: datetime
 
 

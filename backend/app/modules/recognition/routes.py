@@ -10,6 +10,7 @@ from app.api.dependencies import Confirmed
 from app.core.database import now, transaction
 from app.core.exceptions import Conflict, NotFound
 from app.core.storage import get_storage, in_pieces
+from app.modules.billing.service import monthly_limit
 from app.modules.documents import repository as documents
 from app.modules.engines.settings import all_engines
 from app.modules.recognition import planner, repository
@@ -152,15 +153,13 @@ class Usage(BaseModel):
 
 @router.get("/usage")
 def get_usage(who: Confirmed) -> Usage:
-    from app.core.config import get_settings
-
     with transaction() as session:
         since = planner.month_start()
         engines = repository.usage_by_engine(session, who.user.id, since)
         return Usage(
             since=since.isoformat(),
             pages=sum(engines.values()),
-            limit=get_settings().monthly_pages_per_account,
+            limit=monthly_limit(session, who.user.id),
             by_engine=engines,
             stored_bytes=documents.bytes_stored(session, who.user.id),
         )

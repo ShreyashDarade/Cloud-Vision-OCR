@@ -40,3 +40,4 @@ Thumbs.db
 /.playwright-mcp/
 /web/.playwright-mcp/
 /shots/
+/plans.yaml

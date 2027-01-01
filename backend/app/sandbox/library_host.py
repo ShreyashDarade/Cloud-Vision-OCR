@@ -33,7 +33,13 @@ def plain(value, depth=0):
 
 class Host:
     def start(self, create, read, version_of, languages):
-        options = dict(create.get("with", {}))
+        options = {
+            # A part of the engine that has to be made first.
+            name: find(value["call"])(**value.get("with", {}))
+            if isinstance(value, dict) and "call" in value
+            else value
+            for name, value in create.get("with", {}).items()
+        }
         if create.get("languages_as"):
             options[create["languages_as"]] = languages or ["en"]
         self.rules = read
@@ -51,11 +57,15 @@ class Host:
             picture = numpy.ascontiguousarray(picture[:, :, ::-1])
         call = getattr(self.engine, self.rules["method"]) if "method" in self.rules else self.engine
         given = [picture] if self.rules.get("as_list") else picture
+        if self.rules.get("image") == "file":
+            # Frameworks want a file. It is the page Foliotext prepared, never a name from outside.
+            given = image
         result = call(given, **self.rules.get("with", {}))
         if self.rules.get("first"):
             result = next(iter(result))
-        if "then" in self.rules:
-            result = getattr(result, self.rules["then"])()
+        for step in self.rules.get("then", "").split(".") if "then" in self.rules else []:
+            result = getattr(result, step)
+            result = result() if callable(result) else result
         if "keep" in self.rules:
             get = result.get if hasattr(result, "get") else lambda name: getattr(result, name, None)
             result = {name: get(name) for name in self.rules["keep"]}

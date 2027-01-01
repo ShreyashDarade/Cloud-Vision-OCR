@@ -4,14 +4,18 @@ import { NextResponse, type NextRequest } from "next/server";
 export function proxy(request: NextRequest) {
   const nonce = btoa(crypto.randomUUID());
   const development = process.env.NODE_ENV === "development";
+  // Paddle's checkout runs on a page of its own, so nothing else has to allow it.
+  const pays = request.nextUrl.pathname === "/pay";
+  const paddle = (...names: string[]) => (pays ? " " + names.map((name) => `https://${name}.paddle.com`).join(" ") : "");
   const policy = [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${development ? " 'unsafe-eval'" : ""}`,
-    "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' blob: data:",
+    `style-src 'self' 'unsafe-inline'${paddle("cdn", "sandbox-cdn")}`,
+    `img-src 'self' blob: data:${paddle("cdn", "sandbox-cdn")}`,
     "font-src 'self'",
     "media-src 'self'",
-    `connect-src 'self'${development ? " ws:" : ""}`,
+    `connect-src 'self'${development ? " ws:" : ""}${paddle("cdn", "sandbox-cdn", "checkout-service", "sandbox-checkout-service")}`,
+    `frame-src 'self'${paddle("buy", "sandbox-buy")}`,
     "object-src 'none'",
     "base-uri 'none'",
     "form-action 'self'",

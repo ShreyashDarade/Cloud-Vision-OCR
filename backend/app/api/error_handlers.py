@@ -7,6 +7,10 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
 from app.core.exceptions import AppError
+from app.core.logging import get_logger
+from app.modules.billing.provider import BillingProblem
+
+log = get_logger("http")
 
 FRAMEWORK_MESSAGES = {
     404: "This address does not exist.",
@@ -37,6 +41,13 @@ async def _known_error(_request: Request, error: AppError) -> JSONResponse:
     return error_answer(error.status, error.code, error.message, retry_after=error.retry_after)
 
 
+async def _payment_problem(_request: Request, problem: BillingProblem) -> JSONResponse:
+    # The reason is for the operator. People get a sentence they can act on.
+    log.warning("payment_problem", reason=str(problem))
+    message = "The payment service did not accept this. Nothing was charged. Try again later."
+    return error_answer(502, "payment_problem", message)
+
+
 async def _wrong_input(_request: Request, error: RequestValidationError) -> JSONResponse:
     fields = {}
     for problem in error.errors():
@@ -53,5 +64,6 @@ async def _framework_error(_request: Request, error: HTTPException) -> JSONRespo
 
 def install(app: FastAPI) -> None:
     app.add_exception_handler(AppError, _known_error)  # type: ignore[arg-type]
+    app.add_exception_handler(BillingProblem, _payment_problem)  # type: ignore[arg-type]
     app.add_exception_handler(RequestValidationError, _wrong_input)  # type: ignore[arg-type]
     app.add_exception_handler(HTTPException, _framework_error)  # type: ignore[arg-type]

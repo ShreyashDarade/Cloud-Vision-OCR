@@ -14,6 +14,7 @@ from app.core.database import now, transaction
 from app.core.email_sender import mail_is_configured
 from app.modules.accounts import schemas, service
 from app.modules.accounts.models import Invitation, User
+from app.modules.billing.plans import is_on as payments_are_on
 
 public = APIRouter(tags=["Instance"])
 auth = APIRouter(prefix="/auth", tags=["Sign in"], dependencies=[Depends(check_origin)])
@@ -94,6 +95,7 @@ def _view(user: User) -> schemas.AccountView:
         email_confirmed=user.email_confirmed_at is not None,
         auto_delete_days=user.auto_delete_days,
         default_engine=user.default_engine,
+        payments=payments_are_on(),
         created_at=user.created_at,
     )
 

@@ -108,6 +108,24 @@ def vault_new_key() -> None:
     click.echo(f"Vault key {key_id} is active. {moved} stored credentials were re-sealed.")
 
 
+@cli.command("payments")
+def payments() -> None:
+    """Set up Paddle with your key and plans, and list what is left for you to do."""
+    from app.modules.billing.plans import is_on
+    from app.modules.billing.provider import BillingProblem
+    from app.modules.billing.service import provider, set_up
+
+    if not is_on():
+        raise click.ClickException("Payments are off. Set FOLIOTEXT_PADDLE_API_KEY to use them.")
+    try:
+        left = set_up()
+    except BillingProblem as problem:
+        raise click.ClickException(str(problem)) from None
+    click.echo(f"Paddle ({provider().environment}) is set up.")
+    for step in left:
+        click.echo(f"Still to do: {step}")
+
+
 @cli.command()
 def api() -> None:
     """Run the API."""

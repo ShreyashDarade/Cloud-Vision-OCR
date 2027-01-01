@@ -99,6 +99,7 @@ class LibraryRun(Strict):
     packages: list[str]
     leave_out: list[str] = Field(default_factory=list)
     version_of: str
+    uses_torch: bool = False
     create: dict[str, Any]
     read: dict[str, Any]
 

@@ -6,10 +6,10 @@ from datetime import datetime
 from sqlalchemy.orm import Session
 
 from app.core import job_queue as jobs
-from app.core.config import get_settings
 from app.core.database import now
 from app.core.exceptions import Conflict, Invalid, NotAllowed, TooMany
 from app.modules.accounts.models import User
+from app.modules.billing import service as billing
 from app.modules.connections import service as connections
 from app.modules.connections.models import Connection
 from app.modules.documents.models import Document
@@ -53,7 +53,7 @@ def month_start() -> datetime:
 
 
 def pages_left(session: Session, user_id: uuid.UUID) -> int | None:
-    limit = get_settings().monthly_pages_per_account
+    limit = billing.monthly_limit(session, user_id)
     if limit is None:
         return None
     return max(limit - repository.pages_used(session, user_id, month_start()), 0)

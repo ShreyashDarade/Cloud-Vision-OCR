@@ -42,7 +42,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
         {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- the landing page loads in full */}
         <a className="logo" href="/" aria-label="Foliotext home"><span className="mark" data-mark="dots" aria-hidden="true" />Foliotext</a>
         <nav aria-label="Workspace">
-          {PAGES.map(([href, name]) => <Link key={href} href={href} aria-current={path.startsWith(href) ? "page" : undefined}>{name}</Link>)}
+          {[...PAGES, ...(account?.payments ? [["/plan", "Plan"] as const] : [])].map(([href, name]) => <Link key={href} href={href} aria-current={path.startsWith(href) ? "page" : undefined}>{name}</Link>)}
         </nav>
         <p className="who">{account?.email}</p>
         <button type="button" onClick={signOut}>Sign out</button>

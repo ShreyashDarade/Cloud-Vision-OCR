@@ -32,6 +32,7 @@ from app.modules.accounts.passwords import (
 )
 from app.modules.accounts.repository import email_key
 from app.modules.api_keys import repository as api_key_repository
+from app.modules.billing import service as billing
 from app.modules.connectors.models import Connector
 
 SESSION_IDLE = timedelta(days=7)
@@ -316,6 +317,7 @@ def _erase(session: Session, user_id: uuid.UUID) -> None:
     # The files go in a job, so a slow disk cannot leave a half-deleted account.
     jobs.enqueue(session, "delete_files", {"prefix": f"accounts/{user_id}"})
     jobs.delete_jobs_of(session, user_id)
+    billing.forget_account(session, user_id)
     repository.delete_user(session, user_id)
 
 

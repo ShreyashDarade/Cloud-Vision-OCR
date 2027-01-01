@@ -1,0 +1,15 @@
+# Copy this file to plans.yaml and write your own plans, then set FOLIOTEXT_PADDLE_API_KEY.
+# Foliotext creates the products and prices at Paddle. Without the key, payments stay off.
+#
+# Each plan needs all of these. "price" is in the smallest unit, so 900 in USD is 9.00 dollars a
+# month. Accounts without a plan keep FOLIOTEXT_MONTHLY_PAGES_PER_ACCOUNT.
+#
+# plans:
+#   - id: small              # letters, numbers and _. Do not change it later.
+#     name: Small
+#     summary: One line that says who it is for.
+#     monthly_pages: 1000
+#     price: 900
+#     currency: USD
+
+plans: []

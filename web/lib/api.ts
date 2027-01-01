@@ -71,3 +71,12 @@ export const messageOf = (error: unknown) => (error instanceof ApiProblem ? erro
 
 /** Only paths on this site, so a link cannot send someone elsewhere after signing in. */
 export const safePath = (path: string | null) => (path && /^\/(?![/\\])[^\s\\]*$/.test(path) ? path : "/documents");
+
+/** Exists only on servers with payments, so these are written by hand. */
+export type Plan = { id: string; name: string; summary: string; monthly_pages: number; price: number; currency: string };
+export type Billing = {
+  plans: Plan[];
+  free_pages: number | null;
+  current: { plan: string; status: "active" | "trialing" | "past_due" | "paused" | "canceled" | "refunded"; period_end: string | null; ends: boolean; next_plan: string | null } | null;
+};
+export type Checkout = { transaction_id: string; client_token: string; environment: "live" | "sandbox" };

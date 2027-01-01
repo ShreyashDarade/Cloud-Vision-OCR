@@ -18,7 +18,7 @@ from app.modules.engines.contract import EngineFailure
 from app.modules.engines.engine import library_folder, library_python, open_engine
 from app.modules.engines.models import EnabledEngine, EngineInstall
 from app.modules.engines.registry import offered
-from app.modules.engines.settings import EngineSettings, all_engines
+from app.modules.engines.settings import EngineSettings, LibraryRun, all_engines
 
 log = get_logger("engines")
 
@@ -42,14 +42,14 @@ def enabled_ids(session: Session, user_id: uuid.UUID) -> list[str]:
 
 def ready_ids(session: Session, user_id: uuid.UUID) -> list[str]:
     """Engines this person enabled that are installed and working."""
-    return list(
-        session.scalars(
-            select(EnabledEngine.engine_id)
-            .join(EngineInstall, EngineInstall.engine_id == EnabledEngine.engine_id)
-            .where(EnabledEngine.user_id == user_id, EngineInstall.status == "ready")
-            .order_by(EnabledEngine.created_at)
-        )
+    here = {engine.id for engine in offered()}
+    found = session.scalars(
+        select(EnabledEngine.engine_id)
+        .join(EngineInstall, EngineInstall.engine_id == EnabledEngine.engine_id)
+        .where(EnabledEngine.user_id == user_id, EngineInstall.status == "ready")
+        .order_by(EnabledEngine.created_at)
     )
+    return [engine_id for engine_id in found if engine_id in here]
 
 
 def installs(session: Session) -> dict[str, EngineInstall]:
@@ -177,13 +177,28 @@ def install_if_missing(engine_id: str) -> None:
         _install_library(engine_id)
 
 
+def _torch(run: LibraryRun) -> list[str]:
+    """PyTorch for graphics cards is several gigabytes larger and needs one to be of any use."""
+    return ["--torch-backend", "cpu"] if run.uses_torch else []
+
+
 def _install_library(engine_id: str) -> None:
     """Exact versions, each checked against the fingerprint in the engine's lock file."""
     lock = all_engines()[engine_id].lock_file
     if not lock.exists():
         raise EngineFailure("not_locked", "This engine has no list of exact versions yet.")
     _uv("venv", "--allow-existing", "--python", "3.11", str(library_folder(engine_id)))
-    _uv("pip", "sync", "--require-hashes", "--python", str(library_python(engine_id)), str(lock))
+    run = all_engines()[engine_id].run.library
+    assert run  # noqa: S101
+    _uv(
+        "pip",
+        "sync",
+        "--require-hashes",
+        "--python",
+        str(library_python(engine_id)),
+        *_torch(run),
+        str(lock),
+    )
 
 
 def lock_library(engine_id: str) -> None:
@@ -205,6 +220,7 @@ def lock_library(engine_id: str) -> None:
             "--python-version",
             "3.11",
             "--no-header",
+            *_torch(settings.run.library),
             "--no-annotate",
             "--override",
             str(folder / "leave-out.txt"),

@@ -52,6 +52,10 @@ class Settings(BaseSettings):
     smtp_security: Literal["starttls", "tls", "none"] = "starttls"
     mail_from: str | None = None
 
+    # Payments are on when this key is given, and only then.
+    paddle_api_key: SecretStr | None = None
+    plans_file: Path = Path("plans.yaml")
+
     operator_name: str | None = None
     operator_contact: str | None = None
     operator_country: str | None = None
@@ -76,6 +80,9 @@ class Settings(BaseSettings):
     def require_public_details(self) -> "Settings":
         if self.smtp_host and not self.mail_from:
             raise ValueError("FOLIOTEXT_MAIL_FROM is required when FOLIOTEXT_SMTP_HOST is set")
+        plans = REPOSITORY_ROOT / self.plans_file
+        if self.paddle_api_key and not plans.is_file():
+            raise ValueError(f"payments need a file with your plans: {plans}")
         if self.mode != "public":
             return self
         needed = {
