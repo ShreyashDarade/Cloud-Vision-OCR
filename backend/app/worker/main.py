@@ -50,6 +50,7 @@ def tidy_up(_payload: dict[str, Any] | None = None) -> None:
     connectors.delete_old()
     billing.look_after()
     with transaction() as session:
+        jobs.delete_old_failures(session)
         accounts.delete_expired(session, tokens_before=now() - timedelta(days=7))
 
 

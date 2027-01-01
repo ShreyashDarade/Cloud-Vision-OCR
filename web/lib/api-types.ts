@@ -431,6 +431,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/connections/openrouter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Connect Openrouter
+         * @description Connect without copying a key. The new key never passes through the browser.
+         */
+        post: operations["connect_openrouter_api_v1_connections_openrouter_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/connections/{connection_id}": {
         parameters: {
             query?: never;
@@ -1233,6 +1253,18 @@ export interface components {
             /** Link */
             link: string;
             run?: components["schemas"]["NewRun"];
+        };
+        /**
+         * FromOpenRouter
+         * @description What OpenRouter's page sent back, with the secret half that stayed in the browser.
+         */
+        FromOpenRouter: {
+            /** Code */
+            code: string;
+            /** Verifier */
+            verifier: string;
+            /** Current Password */
+            current_password: string;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -2516,6 +2548,39 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["NewConnection"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    connect_openrouter_api_v1_connections_openrouter_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FromOpenRouter"];
             };
         };
         responses: {

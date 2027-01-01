@@ -182,6 +182,13 @@ def open_engine(
         yield engine
 
 
+def require_isolation(settings: EngineSettings) -> None:
+    if settings.needs.runs_code_from_models and not has_strong_isolation():
+        raise EngineFailure(
+            "needs_isolation", f"{settings.name} runs only on a Linux server with full isolation."
+        )
+
+
 def _library(
     settings: EngineSettings,
     run: LibraryRun,
@@ -190,10 +197,7 @@ def _library(
     *,
     fetching: bool = False,
 ) -> tuple[Sandbox, dict[str, Any]]:
-    if settings.needs.runs_code_from_models and not has_strong_isolation():
-        raise EngineFailure(
-            "needs_isolation", f"{settings.name} runs only on a Linux server with full isolation."
-        )
+    require_isolation(settings)
     python = library_python(settings.id)
     if not python.exists():
         raise EngineFailure("engine_missing", "This engine is not installed.")
@@ -208,7 +212,7 @@ def _library(
             raise EngineFailure(
                 "engine_changed",
                 "A model file of this engine is not the one that was downloaded. "
-                "Turn the engine off and on again to fetch it anew.",
+                "Enable the engine again to fetch it anew.",
             )
     models = models_folder(library)
     models.mkdir(parents=True, exist_ok=True)
@@ -221,12 +225,17 @@ def _library(
         "DOCTR_CACHE_DIR",
         "MODELSCOPE_CACHE",
         "TORCH_HOME",
+        "MINERU_HOME",
     )
     environment = {name: str(models) for name in homes}
     environment |= {"DO_NOT_TRACK": "true", "HF_HUB_DISABLE_TELEMETRY": "1"}
     environment["HF_HUB_DISABLE_SYMLINKS_WARNING"] = "1"
     if not fetching:
-        environment |= {"HF_HUB_OFFLINE": "1", "PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK": "True"}
+        environment |= {
+            "HF_HUB_OFFLINE": "1",
+            "PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK": "True",
+            "MINERU_MODEL_SOURCE": "local",
+        }
     sandbox = Sandbox(
         [str(python), "-I", str(LIBRARY_HOST)],
         folder=folder,

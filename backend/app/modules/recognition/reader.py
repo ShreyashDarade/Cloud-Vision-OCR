@@ -293,8 +293,13 @@ class _Reading:
     def _open(self, engine_id: str, folder: Path) -> Iterator[Engine]:
         """A local engine, or a provider with this person's key, opened only for this run."""
         if not self.run.connection_id:
-            with open_engine(engine_id, folder, languages=self.languages) as engine:
-                yield engine
+            try:
+                with open_engine(engine_id, folder, languages=self.languages) as engine:
+                    yield engine
+            except EngineFailure as failure:
+                if failure.code == "engine_changed":
+                    engines.mark_changed(engine_id, failure.message)
+                raise
             return
         with transaction() as session:
             connection = session.get(Connection, self.run.connection_id)

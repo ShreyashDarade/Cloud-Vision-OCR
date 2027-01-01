@@ -113,5 +113,12 @@ def put_back(session: Session, job: Job, reason: str, *, delay: float | None = N
     return True
 
 
+def delete_old_failures(session: Session) -> None:
+    """Kept for a month, so an operator can see what went wrong."""
+    session.execute(
+        delete(Job).where(Job.status == "failed", Job.created_at < now() - timedelta(days=30))
+    )
+
+
 def delete_jobs_of(session: Session, user_id: uuid.UUID) -> None:
     session.execute(delete(Job).where(Job.user_id == user_id))

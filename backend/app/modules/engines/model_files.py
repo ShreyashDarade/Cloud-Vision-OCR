@@ -6,14 +6,30 @@ and only with files that still have the fingerprints they arrived with.
 
 import hashlib
 import json
+import shutil
 from functools import lru_cache
 from pathlib import Path
 
 from pydantic import BaseModel
 
 RECORD = "models.json"
-# Notes that libraries keep for themselves. They are not models, and they change.
-IGNORED = {".lock", ".metadata", ".log", ".tmp", ".pyc"}
+# What an engine loads. Libraries also keep notes and logs of their own there, which change.
+MODEL_TYPES = {
+    ".bin",
+    ".data",
+    ".gguf",
+    ".h5",
+    ".json",
+    ".onnx",
+    ".ort",
+    ".pdiparams",
+    ".pdmodel",
+    ".pt",
+    ".pth",
+    ".safetensors",
+    ".yaml",
+    ".yml",
+}
 
 
 class ModelRecord(BaseModel):
@@ -27,7 +43,7 @@ def models_folder(library: Path) -> Path:
 
 def _files(library: Path) -> list[Path]:
     found = models_folder(library).rglob("*")
-    return sorted(path for path in found if path.is_file() and path.suffix not in IGNORED)
+    return sorted(path for path in found if path.is_file() and path.suffix in MODEL_TYPES)
 
 
 @lru_cache(maxsize=2000)
@@ -60,6 +76,11 @@ def save_record(library: Path, languages: list[str]) -> None:
     temporary = library / f"{RECORD}.new"
     temporary.write_text(record.model_dump_json(indent=1), encoding="utf-8")
     temporary.replace(library / RECORD)
+
+
+def forget_models(library: Path) -> None:
+    (library / RECORD).unlink(missing_ok=True)
+    shutil.rmtree(models_folder(library), ignore_errors=True)
 
 
 def are_unchanged(library: Path, record: ModelRecord) -> bool:

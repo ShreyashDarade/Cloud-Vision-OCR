@@ -1,0 +1,24 @@
+{
+  "engine_id": "marker",
+  "engine_version": "2.2.1",
+  "ran_on": "2027-01-01",
+  "sample": "scan-page.jpg",
+  "sample_source": "The Career and Character of Abraham Lincoln, 1915, archive.org/details/careercharactero00choa_0, public domain",
+  "seconds": 9.8,
+  "request": {
+    "image": "page.png",
+    "languages": [
+      "en"
+    ],
+    "dpi": 200
+  },
+  "response": {
+    "first_line": null,
+    "lines": 0,
+    "tables": 0,
+    "confidence": null,
+    "flags": [],
+    "usage": {}
+  },
+  "text_start": "the legislature of Illincis, but failed at the polls. Yot his vast popularity with those who knew him was manifest. The district consisted of several ccunties, but the unanimous vote of the people of his own country was for Lincoln. Another unsuccessful attempt at storekeeping was followed by better luck at surveying, until his horse and instruments were levied upon under execution for the debts of his business venture.\n\n\"I have thus gone into detail in sketching his early years, because upon these strange foundations the structure of his great fame and service was built. In the place of a sch"
+}

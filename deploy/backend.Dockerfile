@@ -11,8 +11,10 @@ RUN uv sync --frozen --no-dev
 
 FROM python:3.11-slim
 # bubblewrap gives uploaded files and engines a process without network or other files.
+# PaddleOCR and docTR load libgl1 and libglib, though nothing is ever shown on a screen.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends bubblewrap tesseract-ocr tesseract-ocr-osd libgomp1 \
+      libgl1 libglib2.0-0 \
  && rm -rf /var/lib/apt/lists/* \
  && useradd --system --uid 10001 --create-home foliotext \
  && mkdir -p /data /vault && chown foliotext /data /vault && chmod 700 /vault

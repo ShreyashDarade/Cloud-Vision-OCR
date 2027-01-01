@@ -1,0 +1,34 @@
+{
+  "engine_id": "easyocr",
+  "engine_version": "1.7.2",
+  "ran_on": "2027-01-01",
+  "sample": "scan-page.jpg",
+  "sample_source": "The Career and Character of Abraham Lincoln, 1915, archive.org/details/careercharactero00choa_0, public domain",
+  "seconds": 57.3,
+  "request": {
+    "image": "page.png",
+    "languages": [
+      "en"
+    ],
+    "dpi": 200
+  },
+  "response": {
+    "first_line": {
+      "text": "5 .",
+      "confidence": 0.8898212909698486,
+      "box": {
+        "x0": 0.02858776443682104,
+        "y0": 0.007692307692307693,
+        "x1": 0.049170954831332186,
+        "y1": 0.020512820512820513
+      },
+      "words": []
+    },
+    "lines": 315,
+    "tables": 0,
+    "confidence": 0.7074270837420037,
+    "flags": [],
+    "usage": {}
+  },
+  "text_start": "5 .\ntho legielature 0f Illinoie,\nbut\nfailed\net\nthe polle .\nYot\nhic\nvast\npopularity with\nthoge\nwho knew him\nWas\nmanifest,\nThe district\nconsisted\nof\ngeveral ccurtioe,\n1u:\nthe\nunaninous vote\nof\nthe people\nof\nhis\nowr\ncountry\nwe€\nfor\nLincoln.\nAnc ther\nunsucceg8ful\natterp+\n2+\nstorekoeping\nWe9\nfollowed\nby\nbatter luck\nat surveying,\nuntil his horse\nand\ninstrumente\nwere\nlevied upon  under\nezecuticn\nfor\nthe debts\ncf\nhie buoineee\nvorture.\n\"I\nhava\nthus\ngone\ninto\ndetail\nin sketching hie early yeere,\nbecauge upon\nthese strenge\nfoundaticng the\natructure\nof his great\nfaime\nand\nservice\nWa8\nbuilt.\nIn\nthe\nplece o"
+}

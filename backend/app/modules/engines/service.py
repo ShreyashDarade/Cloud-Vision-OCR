@@ -20,7 +20,9 @@ from app.modules.engines.engine import (
     library_folder,
     library_python,
     open_engine,
+    require_isolation,
 )
+from app.modules.engines.model_files import forget_models
 from app.modules.engines.models import EnabledEngine, EngineInstall
 from app.modules.engines.registry import offered
 from app.modules.engines.settings import EngineSettings, LibraryRun, all_engines
@@ -110,10 +112,13 @@ def install_engine(payload: dict[str, str]) -> None:
     """Worker job: download from the official source, then prove that it starts."""
     engine_id = payload["engine_id"]
     try:
+        # Before a download that may be large.
+        require_isolation(all_engines()[engine_id])
         if all_engines()[engine_id].run.library:
             _update(engine_id, status="installing", step="Downloading from the official source")
             _install_library(engine_id)
             _update(engine_id, status="installing", step="Downloading its models")
+            forget_models(library_folder(engine_id))
             fetch_models(engine_id)
         _update(engine_id, status="installing", step="Checking that it starts")
         with work_folder() as folder, open_engine(engine_id, folder) as engine:
@@ -130,6 +135,11 @@ def install_engine(payload: dict[str, str]) -> None:
         problem_message=None,
     )
     log.info("engine_ready", engine=engine_id, version=version)
+
+
+def mark_changed(engine_id: str, message: str) -> None:
+    """Somebody has to enable it again, which fetches its models anew."""
+    _update(engine_id, status="failed", step=None, problem_message=message)
 
 
 def repair_installs() -> None:

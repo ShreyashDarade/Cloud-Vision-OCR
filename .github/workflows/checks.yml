@@ -18,9 +18,11 @@ jobs:
       - working-directory: backend
         run: |
           uv sync --frozen
-          uv run ruff check app --ignore E501
+          uv run ruff check app
           uv run ruff format --check app
-          uvx pip-audit --disable-pip -r <(uv export --frozen --no-dev --no-emit-project --format requirements-txt)
+          # CVE-2026-137940 is in Pillow's ImageMath, which Foliotext does not use. No fixed version
+          # exists yet. Remove this exception when one does.
+          uvx pip-audit --disable-pip --ignore-vuln CVE-2026-137940 -r <(uv export --frozen --no-dev --no-emit-project --format requirements-txt)
 
   website:
     runs-on: ubuntu-latest
