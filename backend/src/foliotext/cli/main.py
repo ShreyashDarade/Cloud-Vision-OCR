@@ -1,0 +1,101 @@
+"""The foliotext command."""
+
+import subprocess
+import sys
+import time
+
+import click
+
+from foliotext.core.config import SettingsProblem, get_settings
+
+
+@click.group()
+def cli() -> None:
+    """Read any document with any OCR engine."""
+    try:
+        get_settings()
+    except SettingsProblem as problem:
+        raise click.ClickException(f"Foliotext cannot start.\n{problem}") from None
+
+
+@cli.command()
+@click.option("--undo", type=click.IntRange(1, 50), help="Undo this many changes instead.")
+def migrate(undo: int | None) -> None:
+    """Create or update the database tables with Liquibase."""
+    from foliotext.core.migrations import MigrationProblem, run_liquibase
+
+    try:
+        if undo:
+            run_liquibase("rollback-count", f"--count={undo}")
+        else:
+            run_liquibase("update")
+    except MigrationProblem as problem:
+        raise click.ClickException(str(problem)) from None
+    click.echo("The last changes were undone." if undo else "The database is up to date.")
+
+
+@cli.group()
+def vault() -> None:
+    """Keys that protect stored credentials."""
+
+
+@vault.command("new-key")
+def vault_new_key() -> None:
+    """Create the vault key, or replace it and re-seal every stored credential."""
+    from foliotext.modules.credentials.vault import create_key, move_to_active_key
+
+    key_id = create_key()
+    moved = move_to_active_key()
+    click.echo(f"Vault key {key_id} is active. {moved} stored credentials were re-sealed.")
+
+
+@cli.command()
+def api() -> None:
+    """Run the API."""
+    import uvicorn
+
+    settings = get_settings()
+    uvicorn.run(
+        "foliotext.api.app:create_app",
+        factory=True,
+        host=settings.api_host,
+        port=settings.api_port,
+        log_level="warning",
+        access_log=False,
+        server_header=False,
+        proxy_headers=False,
+    )
+
+
+@cli.command()
+def worker() -> None:
+    """Run the worker that reads documents and sends email."""
+    from foliotext.worker.runner import run_worker
+
+    run_worker()
+
+
+@cli.command()
+def start() -> None:
+    """Run every part of the backend together, for one machine."""
+    parts = {
+        name: subprocess.Popen([sys.executable, "-m", "foliotext.cli.main", name])
+        for name in ("api", "worker")
+    }
+    try:
+        while True:
+            for name, process in parts.items():
+                if process.poll() is not None:
+                    raise click.ClickException(f"The {name} stopped. See the messages above.")
+            time.sleep(0.5)
+    except KeyboardInterrupt:
+        click.echo("Stopping.")
+    finally:
+        for process in parts.values():
+            process.terminate()
+        for process in parts.values():
+            process.wait(timeout=30)
+
+
+if __name__ == "__main__":
+    cli()

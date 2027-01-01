@@ -1,0 +1,6 @@
+databaseChangeLog:
+  - includeAll:
+      path: v2.0/
+      relativeToChangelogFile: true
+      errorIfMissingOrEmpty: true
+      endsWithFilter: .sql
