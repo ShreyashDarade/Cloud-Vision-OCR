@@ -160,12 +160,14 @@ pp_structure:
   needs: { memory_mb: 8192, download_mb: 1500 }
   abilities: { positions: none, confidence: false, handwriting: limited, tables: true, languages: "50 languages with one model" }
   input: { dpi: 200, longest_side: 4000 }
+  limits: ["Leaves out page numbers, headers and footers."]
   links: { Source code: "https://github.com/PaddlePaddle/PaddleOCR", Documentation: "https://www.paddleocr.ai/latest/en/version3.x/pipeline_usage/PP-StructureV3.html" }
   run:
     library:
       packages: ["paddleocr[doc-parser]==3.8.0", "onnxruntime==1.32.0"]
       version_of: paddleocr
-      create: { call: paddleocr.PPStructureV3, with: { engine: onnxruntime, use_doc_orientation_classify: false, use_doc_unwarping: false, use_textline_orientation: false, use_formula_recognition: false, use_chart_recognition: false, use_seal_recognition: false } }
+      # The smaller reading models, and no search for columns: the full set needs over 6 GB for a page.
+      create: { call: paddleocr.PPStructureV3, with: { engine: onnxruntime, text_detection_model_name: PP-OCRv6_small_det, text_recognition_model_name: PP-OCRv6_small_rec, use_region_detection: false, use_doc_orientation_classify: false, use_doc_unwarping: false, use_textline_orientation: false, use_formula_recognition: false, use_chart_recognition: false, use_seal_recognition: false } }
       read: { image: bgr, method: predict, first: true, then: markdown }
   answer: { whole_text: markdown_texts, is_markdown: true }
 
@@ -184,6 +186,7 @@ mineru:
       packages: ["mineru==4.5.8", "opencv-python-headless>=4.10"]
       leave_out: [opencv-python]
       version_of: mineru
+      writes_beside_models: true
       # "basic" reads with small models. The higher levels start a language model of their own.
       create: { call: mineru.parser.MinerUParser, with: { tier: basic, parse_mode: ocr, image_analysis: false } }
       read: { image: file, method: parse, then: markdown }

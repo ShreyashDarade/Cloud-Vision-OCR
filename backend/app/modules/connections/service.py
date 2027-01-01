@@ -98,7 +98,9 @@ def create(
         raise Invalid("not_connectable", f"{engine.name} runs here and needs no account.")
     if engine.keys_only_on_private_servers and get_settings().mode == "public":
         raise NotAllowed(
-            "key_not_allowed_here", engine.terms.note if engine.terms and engine.terms.note else ""
+            "key_not_allowed_here",
+            f"Keys for {engine.name} can only be kept on a private server, or used on your own "
+            "computer.",
         )
     accounts.require_password(user, password)
     secret = _clean(engine, given)

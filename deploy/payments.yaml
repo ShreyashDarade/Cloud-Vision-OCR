@@ -1,0 +1,11 @@
+# Add this file to turn payments on. It needs plans.yaml and FOLIOTEXT_PADDLE_API_KEY in .env:
+#   docker compose -f deploy/compose.yaml -f deploy/payments.yaml --env-file .env up -d --build
+x-payments: &payments
+  environment:
+    FOLIOTEXT_PADDLE_API_KEY: ${FOLIOTEXT_PADDLE_API_KEY:?Set FOLIOTEXT_PADDLE_API_KEY in .env}
+  volumes: ["../plans.yaml:/srv/foliotext/plans.yaml:ro"]
+
+services:
+  api: *payments
+  worker: *payments
+  caller: *payments

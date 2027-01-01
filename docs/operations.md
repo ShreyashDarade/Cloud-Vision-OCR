@@ -4,8 +4,12 @@
 
 A server is private unless you set `FOLIOTEXT_MODE=public`. A private one needs an invitation to join.
 A public one lets anyone sign up, and refuses to start without mail, operator details and limits on
-pages and storage. OpenAI keys cannot be stored on a public server, because OpenAI's agreement does
-not allow passing keys to a third party.
+pages and storage. These stay off a public server, and are checked at every use:
+
+- OpenAI keys, because OpenAI's agreement does not allow passing keys to a third party
+- Amazon access keys, because one key opens many services
+- engines whose models have a restricted licence or none
+- model servers on the server's own network
 
 ## Back up
 
@@ -17,6 +21,22 @@ Back up all three together:
   from the database backup, because together they open every stored key.
 
 Engines and work folders need no backup. Missing engines are downloaded again.
+
+## Several servers
+
+Run the API, worker and website as often as you need against one PostgreSQL. Every one must see the same
+files, so give them a bucket: set `FOLIOTEXT_BUCKET_ADDRESS` to `https://host/bucket`, with its region
+and keys. Amazon S3 works, and so does anything that speaks its language.
+
+## Payments
+
+Copy `plans.example.yaml` to `plans.yaml`, write your plans, and set `FOLIOTEXT_PADDLE_API_KEY`. With
+Docker, add `-f deploy/payments.yaml` to the command. Then run `foliotext payments`. It creates the
+products, prices, webhook and checkout address, and lists what Paddle lets only a person do. The same
+check runs every day. A key that starts
+with `pdl_sdbx_` uses test money.
+
+A changed price applies to new customers. People who already pay keep theirs.
 
 ## Update
 

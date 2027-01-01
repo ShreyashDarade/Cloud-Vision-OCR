@@ -82,6 +82,8 @@ azure_document:
 
 textract:
   name: Amazon Textract
+  # An access key opens more than one service, so it may only be kept by its owner's own server.
+  keys_only_on_private_servers: true
   maker: Amazon Web Services
   summary: Amazon's reader for print and English handwriting, with positions and confidence.
   terms: { url: "https://aws.amazon.com/service-terms/", note: "Amazon may use your pages to improve its services unless your organisation opts out in AWS Organizations." }

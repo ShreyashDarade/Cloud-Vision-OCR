@@ -100,6 +100,8 @@ class LibraryRun(Strict):
     leave_out: list[str] = Field(default_factory=list)
     version_of: str
     uses_torch: bool = False
+    # It keeps locks or notes next to its models, and does not start without them.
+    writes_beside_models: bool = False
     create: dict[str, Any]
     read: dict[str, Any]
 

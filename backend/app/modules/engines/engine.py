@@ -241,6 +241,7 @@ def _library(
         folder=folder,
         readable=[library],
         writable=[models] if fetching else [],
+        scratch=[models] if run.writes_beside_models and not fetching else [],
         network=fetching,
         memory_mb=settings.needs.memory_mb,
         environment=environment,

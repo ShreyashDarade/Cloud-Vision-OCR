@@ -159,7 +159,8 @@ groq:
   data: { kept: "Not kept by default.", training: "Not stated in the pages we read." }
   links: { API keys: "https://console.groq.com/keys" }
   credentials: *key
-  run: { web: { <<: *chat, address: "https://api.groq.com/openai/v1", headers: *bearer } }
+  # Groq does not say which of its models can see, so they are named here.
+  run: { web: { <<: *chat, address: "https://api.groq.com/openai/v1", headers: *bearer, models: { path: /models, from: data.*, id: id, name_contains: [qwen3.8, llama-4, vision, -vl] } } }
   answer: *chat_answer
 
 together:

@@ -55,12 +55,15 @@ class Sandbox:
         environment: dict[str, str] | None = None,
         folder: Path,
         writable: Iterable[Path] = (),
+        scratch: Iterable[Path] = (),
         network: bool = False,
     ) -> None:
         settings = get_settings()
         self.command = list(command)
         self.readable = list(readable)
         self.writable, self.network = list(writable), network
+        # Folders it may seem to change. What it writes there is gone when it ends.
+        self.scratch = list(scratch)
         self.memory_mb = memory_mb or settings.sandbox_memory_mb
         self.seconds = seconds or settings.sandbox_seconds
         self.environment = environment or {}
@@ -160,6 +163,8 @@ class Sandbox:
             command += ["--ro-bind", str(folder), str(folder)]
         for folder in self.writable:
             command += ["--bind", str(folder), str(folder)]
+        for folder in self.scratch:
+            command += ["--overlay-src", str(folder), "--tmp-overlay", str(folder)]
         if self.network:
             # Only for fetching an engine's models, when no document is anywhere near.
             command += ["--share-net"]
