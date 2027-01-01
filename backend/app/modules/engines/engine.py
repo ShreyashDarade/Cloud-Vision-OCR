@@ -7,6 +7,7 @@ What to run and how to understand its answer come from backend/config/engines.
 """
 
 import os
+import re
 import shutil
 import sys
 from collections.abc import Iterator
@@ -52,6 +53,11 @@ def find_program(run: ProgramRun) -> str | None:
     return chosen
 
 
+PASSING_PROBLEM = re.compile(
+    r"timed? ?out|too busy|overload|exhaust|try again|unavailable", re.IGNORECASE
+)
+
+
 class Engine:
     """An engine that is loaded and ready, for as long as one document needs it."""
 
@@ -73,13 +79,23 @@ class Engine:
             answer = self.web.read(image.read_bytes(), media_type, self.model, languages)
         else:
             answer = self._read_here(image, languages, dpi)
-        if "problem" in self.settings.answer and pick(answer, self.settings.answer["problem"]):
-            raise EngineFailure(
-                "provider_refused", f"{self.settings.name} could not read this page."
-            )
+        if "problem" in self.settings.answer:
+            self._check_for_problem(pick(answer, self.settings.answer["problem"]))
         reading = AnswerReader(self.settings.answer, width, height).read(answer)
         reading.flags += self._warnings(answer, reading)
         return reading
+
+    def _check_for_problem(self, problem: Any) -> None:
+        """Some services report a failure inside an answer that otherwise looks successful."""
+        if not problem:
+            return
+        if PASSING_PROBLEM.search(str(problem)):
+            raise EngineFailure(
+                "provider_slow",
+                f"{self.settings.name} was too busy to finish this page.",
+                temporary=True,
+            )
+        raise EngineFailure("provider_refused", f"{self.settings.name} could not read this page.")
 
     def _read_here(self, image: Path, languages: list[str], dpi: int) -> Any:
         assert self.sandbox  # noqa: S101

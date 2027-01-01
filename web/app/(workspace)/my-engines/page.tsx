@@ -60,7 +60,7 @@ export default function Engines() {
                           <li>{engine.abilities.languages}</li>
                           <li>Handwriting: {HANDWRITING[engine.abilities.handwriting ?? "unknown"].toLowerCase()}</li>
                           {engine.price && <li>{engine.price}</li>}
-                          {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- public pages load in full */}
+                          { }
                           <li><a href={`/engines/${engine.id}`}>See a real run</a></li>
                         </ul>
                         {status?.step && <p className={styles.step} role="status">{status.step}</p>}

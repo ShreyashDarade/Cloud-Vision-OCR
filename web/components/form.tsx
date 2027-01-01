@@ -5,7 +5,7 @@ import { ApiProblem, messageOf } from "@/lib/api";
 import styles from "./form.module.css";
 
 /** Runs a form: one send at a time, errors under their own fields, focus on the first one. */
-export function useSend(send: (values: Record<string, string>) => Promise<void>) {
+export function useSend(send: (values: Record<string, string>) => Promise<void>, { clear = false } = {}) {
   const [busy, setBusy] = useState(false);
   const [fields, setFields] = useState<Record<string, string>>({});
   const [problem, setProblem] = useState<string | null>(null);
@@ -20,6 +20,7 @@ export function useSend(send: (values: Record<string, string>) => Promise<void>)
     setFields({});
     try {
       await send(values);
+      if (clear) form.current?.reset();
     } catch (error) {
       const wrong = error instanceof ApiProblem ? { ...error.fields, ...fieldFor(error) } : {};
       setFields(wrong);

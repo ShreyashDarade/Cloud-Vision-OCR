@@ -5,10 +5,4 @@
 .hero :global(.hero__lead) { max-width: 40ch; margin-top: 20px; }
 .hero :global(.btn-row) { margin-top: 32px; }
 
-.statement { display: grid; align-items: center; }
-.statement p {
-  margin: 0;
-  max-width: 21em;
-  font: var(--display-weight) clamp(30px, 4.6vw, 62px) / 1.14 var(--font-display);
-  letter-spacing: var(--display-tracking);
-}
+.receipt { display: block; width: 100%; height: auto; margin-top: 32px; border-radius: 16px; }

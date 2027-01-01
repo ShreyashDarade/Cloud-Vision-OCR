@@ -21,6 +21,7 @@ const SCENES = [
   { name: "Export", from: 15.6, to: 19 },
 ] as const;
 const LENGTH = 19;
+const FINISHED = 12.2;
 
 const part = (time: number, from: number, to: number) => Math.min(Math.max((time - from) / (to - from), 0), 1);
 const ease = (value: number) => 1 - (1 - value) ** 3;
@@ -42,8 +43,9 @@ function pointerAt(time: number): [number, number] {
 /** The product working on a real page, played like a film. Made of live text, not video. */
 export function ProductFilm() {
   const root = useRef<HTMLDivElement>(null);
+  // Before it plays, and without scripts, the finished result is shown.
   const clock = useRef(0);
-  const [time, setTime] = useState(0);
+  const [time, setTime] = useState(FINISHED);
   const [playing, setPlaying] = useState(false);
   const [asked, setAsked] = useState(false);
 
@@ -52,8 +54,8 @@ export function ProductFilm() {
     if (!element || asked) return;
     const views = new IntersectionObserver(([entry]) => {
       if (!motionIsOn()) {
-        clock.current = 12;
-        setTime(12);
+        clock.current = FINISHED;
+        setTime(FINISHED);
       } else setPlaying(entry?.isIntersecting ?? false);
     }, { threshold: 0.5 });
     views.observe(element);
@@ -105,12 +107,12 @@ export function ProductFilm() {
           <span className={styles.export} data-on={menu || undefined}>Export</span>
         </div>
 
-        <div className={styles.drop} style={{ opacity: 1 - open }}>
+        {open < 1 && <div className={styles.drop} style={{ opacity: 1 - open }}>
           <div className={styles.zone} data-over={arrive > 0.9 || undefined}>
             <b>{scramble(arrive > 0.9 ? "Let go to upload" : "Drop files here", part(time, arrive > 0.9 ? 1.5 : 0, arrive > 0.9 ? 1.95 : 0.6), seed)}</b>
             <span>PDF, PNG, JPEG, TIFF, BMP, GIF or WEBP</span>
           </div>
-        </div>
+        </div>}
 
         <div className={styles.panes} style={{ opacity: open }}>
           <div className={styles.page}>
@@ -164,7 +166,7 @@ export function ProductFilm() {
         )}
         {saved && <div className={styles.toast}>{scramble("lincoln-address-1915.pdf saved", part(time, 17.3, 18), seed)}</div>}
         {arrive > 0 && open < 1 && (
-          <div className={styles.file} style={{ left: `${px * 100}%`, top: `${py * 100}%`, opacity: 1 - open, transform: `translate(-46%, -62%) rotate(${(1 - arrive) * 14 - 4}deg) scale(${1 - open * 0.3})` }}>
+          <div className={styles.file} style={{ left: `${px * 100}%`, top: `${py * 100}%`, opacity: 1 - open, transform: `translate(-46%, -62%) scale(${1 - open * 0.3})` }}>
             <Image src={page} alt="" sizes="160px" />
           </div>
         )}
@@ -172,7 +174,7 @@ export function ProductFilm() {
       </div>
 
       <div className={styles.controls}>
-        <button type="button" onClick={() => { setAsked(true); setPlaying(!playing); }}>{playing ? "Pause" : "Play"}</button>
+        <button type="button" aria-label={playing ? "Pause the film" : "Play the film"} onClick={() => { setAsked(true); setPlaying(!playing); }}><svg viewBox="0 0 20 20" aria-hidden="true"><path d={playing ? "M6 4h3v12H6zM11 4h3v12h-3z" : "M6 3.5 16 10 6 16.5z"} /></svg></button>
         <div className={styles.scenes}>
           {SCENES.map((item) => (
             <button key={item.name} type="button" aria-current={scene.name === item.name ? "step" : undefined} onClick={() => jump(item.from + 0.05)}>

@@ -28,49 +28,61 @@ export default function Settings() {
   );
 }
 
-function useSaved(send: (values: Record<string, string>) => Promise<void>) {
+function useSaved(send: (values: Record<string, string>) => Promise<void>, options?: { clear?: boolean }) {
   const [saved, setSaved] = useState(false);
   const form = useSend(async (values) => {
     setSaved(false);
     await send(values);
     setSaved(true);
-  });
+  }, options);
   return { ...form, saved };
 }
 
 function Profile() {
-  const { account, refresh } = useAccount();
-  const profile = useSaved(async ({ name, days }) => {
-    await api("/account", { method: "PATCH", body: { name, auto_delete_days: days ? Number(days) : null } });
-    refresh();
-  });
-  const address = useSaved(async ({ email, current_password }) => api("/account/email", { body: { email, current_password } }));
   return (
     <section className="ws-block">
       <h2>Your account</h2>
-      <form ref={profile.form} onSubmit={profile.onSubmit} className={styles.form} noValidate>
-        {profile.problem && <Notice>{profile.problem}</Notice>}
-        {profile.saved && <Notice tone="good">Saved.</Notice>}
-        <Field label="Name" name="name" required maxLength={100} defaultValue={account.name} error={profile.fields.name} />
-        <Field label="Delete new documents after, in days" name="days" type="number" min={1} max={3650} defaultValue={account.auto_delete_days ?? ""} error={profile.fields.auto_delete_days} hint="Leave empty to keep them until you delete them. Documents you already have are not affected." />
-        <Submit busy={profile.busy}>Save</Submit>
-      </form>
-      <form ref={address.form} onSubmit={address.onSubmit} className={styles.form} noValidate>
-        {address.problem && <Notice>{address.problem}</Notice>}
-        {address.saved && <Notice tone="good">Open the link we sent to the new address. Until then, {account.email} stays in use.</Notice>}
-        <Field label="New email address" name="email" type="email" autoComplete="email" required error={address.fields.email} hint={`Now: ${account.email}`} />
-        <Field label="Current password" name="current_password" type="password" autoComplete="current-password" required error={address.fields.current_password} />
-        <Submit busy={address.busy}>Change email address</Submit>
-      </form>
+      <NameForm />
+      <AddressForm />
     </section>
+  );
+}
+
+function NameForm() {
+  const { account, refresh } = useAccount();
+  const { form, onSubmit, busy, fields, problem, saved } = useSaved(async ({ name, days }) => {
+    await api("/account", { method: "PATCH", body: { name, auto_delete_days: days ? Number(days) : null } });
+    refresh();
+  });
+  return (
+    <form ref={form} onSubmit={onSubmit} className={styles.form} noValidate>
+      {problem && <Notice>{problem}</Notice>}
+      {saved && <Notice tone="good">Saved.</Notice>}
+      <Field label="Name" name="name" required maxLength={100} defaultValue={account.name} error={fields.name} />
+      <Field label="Delete new documents after, in days" name="days" type="number" min={1} max={3650} defaultValue={account.auto_delete_days ?? ""} error={fields.auto_delete_days} hint="Leave empty to keep them until you delete them. Documents you already have are not affected." />
+      <Submit busy={busy}>Save</Submit>
+    </form>
+  );
+}
+
+function AddressForm() {
+  const { account } = useAccount();
+  const { form, onSubmit, busy, fields, problem, saved } = useSaved(async ({ email, current_password }) => api("/account/email", { body: { email, current_password } }));
+  return (
+    <form ref={form} onSubmit={onSubmit} className={styles.form} noValidate>
+      {problem && <Notice>{problem}</Notice>}
+      {saved && <Notice tone="good">Open the link we sent to the new address. Until then, {account.email} stays in use.</Notice>}
+      <Field label="New email address" name="email" type="email" autoComplete="email" required error={fields.email} hint={`Now: ${account.email}`} />
+      <Field label="Current password" name="current_password" type="password" autoComplete="current-password" required error={fields.current_password} />
+      <Submit busy={busy}>Change email address</Submit>
+    </form>
   );
 }
 
 function Password() {
   const { form, onSubmit, busy, fields, problem, saved } = useSaved(async (values) => {
     await api("/account/password", { body: values });
-    form.current?.reset();
-  });
+  }, { clear: true });
   return (
     <section className="ws-block">
       <h2>Password</h2>
@@ -125,11 +137,6 @@ function Members() {
     setLink((await api<{ link: string }>("/invitations", { body: { email: email || null } })).link);
     refresh();
   });
-  const remove = useSend(async ({ current_password }) => {
-    await api(`/members/${removing?.id}`, { method: "DELETE", body: { current_password } });
-    setRemoving(null);
-    refreshMembers();
-  });
   const open = invitations?.filter((item) => !item.used) ?? [];
   return (
     <section className="ws-block">
@@ -144,17 +151,25 @@ function Members() {
         <Field label="Email address to invite" name="email" type="email" error={fields.email} hint="Optional. With an address, only that person can use the link." />
         <Submit busy={busy}>Create invitation link</Submit>
       </form>
-      {removing && (
-        <Dialog title={`Remove ${removing.name}?`} onClose={() => setRemoving(null)}>
-          <form ref={remove.form} onSubmit={remove.onSubmit} noValidate>
-            <p>Their account, documents and connections will be deleted. This cannot be undone.</p>
-            {remove.problem && <Notice>{remove.problem}</Notice>}
-            <Field label="Your password" name="current_password" type="password" autoComplete="current-password" required error={remove.fields.current_password} />
-            <div className="row-end"><button className="b" type="button" onClick={() => setRemoving(null)}>Cancel</button><button className="b danger" type="submit">Remove and delete everything</button></div>
-          </form>
-        </Dialog>
-      )}
+      {removing && <RemoveMember member={removing} onClose={() => setRemoving(null)} onDone={() => { setRemoving(null); refreshMembers(); }} />}
     </section>
+  );
+}
+
+function RemoveMember({ member, onClose, onDone }: { member: Member; onClose: () => void; onDone: () => void }) {
+  const { form, onSubmit, fields, problem } = useSend(async (values) => {
+    await api(`/members/${member.id}`, { method: "DELETE", body: values });
+    onDone();
+  });
+  return (
+    <Dialog title={`Remove ${member.name}?`} onClose={onClose}>
+      <form ref={form} onSubmit={onSubmit} noValidate>
+        <p>Their account, documents and connections will be deleted. This cannot be undone.</p>
+        {problem && <Notice>{problem}</Notice>}
+        <Field label="Your password" name="current_password" type="password" autoComplete="current-password" required error={fields.current_password} />
+        <div className="row-end"><button className="b" type="button" onClick={onClose}>Cancel</button><button className="b danger" type="submit">Remove and delete everything</button></div>
+      </form>
+    </Dialog>
   );
 }
 

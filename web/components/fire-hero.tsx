@@ -1,15 +1,16 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { startFire, type Fire } from "@/lib/fire";
-import { setMotion, useMotion } from "@/lib/motion-switch";
+import { useMotion } from "@/lib/motion-switch";
 import styles from "./fire-hero.module.css";
 
 type Spark = { x: number; y: number; vx: number; vy: number; age: number; life: number; size: number; sway: number };
 
 const MOST_SPARKS = 190;
 
-/** Filmed fire behind the first screen. The pointer carries a flame, and a press throws sparks. */
+/** Filmed fire behind the first screen. The pointer stokes it, and a press makes it flare. */
 export function FireHero() {
   const fireCanvas = useRef<HTMLCanvasElement>(null);
   const sparkCanvas = useRef<HTMLCanvasElement>(null);
@@ -30,7 +31,6 @@ export function FireHero() {
 
     const fire: Fire | null = startFire(canvas, "/fire/flames.mp4");
     if (!fire) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- only the browser knows whether it can draw this
       setWorks(false);
       return;
     }
@@ -73,6 +73,12 @@ export function FireHero() {
       });
     };
 
+    /** Sparks leave from somewhere in the upper half of the blaze. */
+    const fromBlaze = (force: number) => {
+      const tip = fire.at();
+      throwSpark(tip.x + (Math.random() - 0.5) * 150, tip.y + Math.random() * (height - tip.y) * 0.5, force);
+    };
+
     const drawSparks = (dt: number) => {
       pen.clearRect(0, 0, width, height);
       debt += dt * (16 + (hand.here ? 30 + Math.min(hand.moved, 90) : 0));
@@ -80,7 +86,7 @@ export function FireHero() {
       hand.vx *= Math.exp(-dt * 6);
       hand.vy *= Math.exp(-dt * 6);
       for (; debt > 1; debt--) {
-        if (hand.here && Math.random() < 0.6) throwSpark(fire.at().x + (Math.random() - 0.5) * 60, fire.at().y - 60 - Math.random() * 150, 1.1);
+        if (hand.here && Math.random() < 0.6) fromBlaze(1.3);
         else throwSpark(Math.random() * width, height - Math.random() * 120, 1);
       }
       for (let index = sparks.length - 1; index >= 0; index--) {
@@ -143,7 +149,7 @@ export function FireHero() {
       if (!moving.current) return;
       fire.point(...place(event));
       fire.burst();
-      for (let count = 0; count < 60; count++) throwSpark(hand.x, hand.y, 2.1);
+      for (let count = 0; count < 60; count++) fromBlaze(2.1);
     };
     const leave = () => {
       hand.here = false;
@@ -180,17 +186,11 @@ export function FireHero() {
     };
   }, []);
 
+  if (!works) return <Image className={styles.layer} src="/fire/flames-still.jpg" alt="" aria-hidden="true" fill sizes="100vw" />;
   return (
     <>
-      <div className={styles.fire} data-still={!works || undefined} aria-hidden="true">
-        {works && <canvas ref={fireCanvas} />}
-        {works && <canvas ref={sparkCanvas} />}
-      </div>
-      {works && (
-        <button className={styles.pause} type="button" onClick={() => setMotion(!playing)} onPointerDown={(event) => event.stopPropagation()}>
-          {playing ? "Pause motion" : "Play motion"}
-        </button>
-      )}
+      <canvas ref={fireCanvas} className={styles.layer} aria-hidden="true" />
+      <canvas ref={sparkCanvas} className={styles.layer} aria-hidden="true" />
     </>
   );
 }

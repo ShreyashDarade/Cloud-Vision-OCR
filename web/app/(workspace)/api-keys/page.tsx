@@ -24,7 +24,7 @@ export default function ApiKeys() {
   return (
     <>
       <div className="ws-head">
-        {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- public pages load in full */}
+        { }
         <div><h1>API keys</h1><p>For reading documents from your own programs. See the <a href="/developers">API reference</a>.</p></div>
         <button className="b main" type="button" onClick={() => setMaking(true)}>Create a key</button>
       </div>

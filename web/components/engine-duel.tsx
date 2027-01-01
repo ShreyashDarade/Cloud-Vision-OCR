@@ -1,6 +1,8 @@
 "use client";
 
+import Image from "next/image";
 import { Fragment, useMemo, useState } from "react";
+import lines from "@/public/samples/typed-lines-1915.webp";
 import styles from "./engine-duel.module.css";
 
 type Side = { id: string; name: string; seconds: number; text: string };
@@ -35,6 +37,7 @@ export function EngineDuel({ sides }: { sides: [Side, Side] }) {
   const different = new Set(tokens.flat().filter((token) => !token.same).map((token) => token.pair)).size;
   return (
     <>
+      <Image className={styles.lines} src={lines} alt="The typed lines both engines read, from a page of 1915" sizes="(min-width: 1360px) 1280px, (min-width: 640px) 100vw, 730px" />
       <p className={styles.count}>{different} places where they differ. Point at a word to see what the other engine wrote.</p>
       <div className={`grid ${styles.sides}`} onPointerLeave={() => setAt(null)}>
         {sides.map((side, index) => (
@@ -45,7 +48,7 @@ export function EngineDuel({ sides }: { sides: [Side, Side] }) {
                 <Fragment key={place}><span data-differs={!token.same || undefined} data-on={token.pair === at || undefined} onPointerEnter={() => setAt(token.pair)}>{token.text}</span>{" "}</Fragment>
               ))}
             </p>
-            {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- public pages load in full */}
+            { }
             <a className="link" href={`/engines/${side.id}`}>See the full {side.name} run</a>
           </article>
         ))}

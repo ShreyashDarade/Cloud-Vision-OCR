@@ -1,20 +1,24 @@
+import Image from "next/image";
 import { EmberField } from "@/components/ember-field";
 import { EngineDuel } from "@/components/engine-duel";
 import { FireHero } from "@/components/fire-hero";
 import { LiveText } from "@/components/live-text";
+import { MotionButton } from "@/components/motion-button";
 import { PageDemos } from "@/components/page-demos";
+import { PageRoutes } from "@/components/page-routes";
 import { ProductFilm } from "@/components/product-film";
 import { SiteFooter } from "@/components/site-footer";
-import { getEngine, type EngineWithEvidence } from "@/lib/server";
+import { getEngine, getEngines, type EngineWithEvidence } from "@/lib/server";
+import receipt from "@/public/samples/receipt-1793.webp";
 import styles from "./landing.module.css";
 
 /* eslint-disable @next/next/no-html-link-for-pages -- public pages load in full, see layout.tsx */
 
 const QUESTIONS = [
-  ["Which files can I upload?", "PDF, PNG, JPEG, TIFF, BMP, GIF and WEBP, up to 50 MB and 500 pages each unless the person running this server sets other limits."],
+  ["Which document files can I upload?", "PDF, PNG, JPEG, TIFF, BMP, GIF and WEBP, up to 50 MB and 500 pages each unless the person running this server sets other limits."],
   ["Do my documents leave the server?", "Only when you pick an engine that runs somewhere else. Each engine's page says where your pages go, and free engines read them here."],
-  ["Does it read handwriting?", "The two free engines read print well and handwriting poorly. Look for engines marked for handwriting."],
-  ["What happens to text I cannot see?", "Words hidden in a file, such as white text on white paper, are left out of the result and the page is marked."],
+  ["Which OCR engines read handwriting?", "The free engines read print well and handwriting poorly. Look for engines marked for handwriting."],
+  ["Is hidden text in a document read?", "Words hidden in a file, such as white text on white paper, are left out of the result and the page is marked."],
   ["How do I delete a document?", "Delete it from your list. The file, its page images and its text are removed from the server."],
 ] as const;
 
@@ -26,11 +30,11 @@ const side = ({ engine, evidence }: EngineWithEvidence) => ({
 });
 
 export default async function Landing() {
-  const [rapid, tesseract] = await Promise.all([getEngine("rapidocr"), getEngine("tesseract")]);
+  const [rapid, tesseract, engines] = await Promise.all([getEngine("rapidocr"), getEngine("tesseract"), getEngines()]);
   return (
     <>
-      <EmberField />
       <main id="top">
+        <EmberField />
         <section className={`hero ${styles.hero}`} data-enter="" aria-labelledby="hero-h">
           <FireHero />
           <div className="wrap">
@@ -42,6 +46,7 @@ export default async function Landing() {
                 <a className="btn btn--secondary" href="/engines">Compare engines</a>
               </div>
             </div>
+            <MotionButton />
           </div>
         </section>
 
@@ -58,7 +63,7 @@ export default async function Landing() {
           <div className="wrap">
             <div className="group">
               <div className="section-head">
-                <h2 id="pages-h"><LiveText quiet="One PDF can mix all four kinds.">Every page is checked before it is read.</LiveText></h2>
+                <h2 id="pages-h"><LiveText quiet="One PDF can mix them all.">Four kinds of document page, each read its own way.</LiveText></h2>
               </div>
               <PageDemos from={0} to={2} />
             </div>
@@ -70,16 +75,19 @@ export default async function Landing() {
           <section className="section" id="compare" aria-labelledby="compare-h">
             <div className="wrap">
               <div className="section-head">
-                <h2 id="compare-h"><LiveText>Two engines on the same typed page</LiveText></h2>
+                <h2 id="compare-h"><LiveText>Two OCR engines on the same typed page</LiveText></h2>
               </div>
               <EngineDuel sides={[side(rapid), side(tesseract)]} />
             </div>
           </section>
         )}
 
-        <section className={`section ${styles.statement}`} id="privacy" aria-label="Where your pages go">
+        <section className="section" id="privacy" aria-labelledby="privacy-h">
           <div className="wrap">
-            <p><LiveText>Free engines read your pages on this server. A paid engine gets a page only after you connect your own account and choose it. Foliotext never switches to one by itself.</LiveText></p>
+            <div className="section-head">
+              <h2 id="privacy-h"><LiveText>Where each OCR engine sends your pages</LiveText></h2>
+            </div>
+            <PageRoutes engines={engines.map(({ id, name, group }) => ({ id, name, group }))} />
           </div>
         </section>
 
@@ -88,7 +96,8 @@ export default async function Landing() {
             <div className="grid grid--top">
               <div className="span-5">
                 <h2 id="questions-h"><LiveText>Questions</LiveText></h2>
-                <p className="muted">More on storage, passwords and keys is on the <a className="link" href="/security">security page</a>.</p>
+                <p className="muted">Storage, passwords and keys are covered under <a href="/security">security</a>.</p>
+                <Image className={styles.receipt} src={receipt} alt="A handwritten receipt from 1793" sizes="(min-width: 1024px) 520px, 100vw" />
               </div>
               <div className="faq span-7">
                 {QUESTIONS.map(([question, answer]) => (

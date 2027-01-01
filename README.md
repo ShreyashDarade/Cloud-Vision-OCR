@@ -14,12 +14,12 @@ engine you choose. It runs on your own computer or server.
 
 ## Engines
 
-Ready, each with a recorded run: **RapidOCR, Tesseract, OnnxTR** and **Ollama**.
+Ready, each with a recorded run: **RapidOCR, Tesseract, OnnxTR, Ollama** and **OCR.space**.
 
 Described in the settings, and hidden until someone with an account records a run: OpenAI, Claude,
 Gemini, Mistral, Mistral OCR, OpenRouter, Groq, Together AI, Fireworks AI, Hugging Face, Qwen, Azure
-OpenAI, Google Cloud Vision, Azure Document Intelligence, Amazon Textract, OCR.space, LM Studio, and
-any server that speaks the common chat format. PaddleOCR and EasyOCR wait for a run on Linux.
+OpenAI, Google Cloud Vision, Azure Document Intelligence, Amazon Textract, LM Studio, and any
+server that speaks the common chat format. PaddleOCR and EasyOCR wait for a run on Linux.
 
 ## Run it on one computer
 

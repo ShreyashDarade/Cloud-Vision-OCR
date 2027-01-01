@@ -1,0 +1,6 @@
+/* Small corrections to the kit for the public pages. */
+@media (max-width: 639px) {
+  /* The hero holds the same button, and a narrow phone has no room for both. */
+  .nav:not(.is-open) .nav__actions > .btn--primary { display: none; }
+  .footer__legal { flex-direction: column; align-items: flex-start; }
+}

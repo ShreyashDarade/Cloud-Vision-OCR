@@ -1,9 +1,9 @@
 /**
  * Draws filmed fire. The footage was shot on black, so its light is added to the page.
  *
- * The bed is a strip of flames that repeats across the width. Near the pointer it grows taller and
- * leans with the movement. A second filmed flame burns at the pointer,
- * bending behind it the way a torch does when it is carried.
+ * The bed is a strip of flames that repeats across the width. The pointer stokes it: the whole bed
+ * surges, and under the pointer a blaze climbs from the ground to the pointer's height. Nothing
+ * burns in mid-air.
  */
 
 const VERTEX = `#version 300 es
@@ -15,9 +15,10 @@ precision highp float;
 in vec2 uv; out vec4 result;
 uniform sampler2D film;
 uniform vec2 size;      // of the canvas, in layout pixels
-uniform vec2 hand;      // pointer, in layout pixels from the bottom left
-uniform vec2 lean;      // how far the flame's tip trails behind its base
-uniform float fuel;     // 0 to 1.4: how well the pointer's flame has caught
+uniform float hand;     // where the blaze stands, in layout pixels from the left
+uniform float reach;    // how high the blaze climbs, in layout pixels
+uniform float lean;     // how far the tips trail behind
+uniform float fuel;     // 0 to 1.7: how hard the fire is being stoked
 uniform float catching; // 0 to 1: the fire catching as the page opens
 uniform vec2 words;     // right and bottom edge of the headline
 uniform float time;
@@ -32,33 +33,28 @@ vec3 light(vec2 at) {
   return c * mix(vec3(1.0), vec3(1.06, 0.93, 0.66), smoothstep(0.35, 1.0, heat));
 }
 
-vec3 bed(vec2 place, float base, float shift) {
-  // Lower behind the words, higher on the free side. Only the height changes, never the width.
-  float tall = base * mix(0.6, 1.0, smoothstep(0.15, 0.7, uv.x));
-  float near = exp(-pow((place.x - hand.x) / 210.0, 2.0)) * fuel * smoothstep(size.y * 0.95, size.y * 0.1, hand.y);
-  tall *= mix(0.3, 1.0, catching) * (1.0 + near * 0.62);
-  float up = place.y / tall;
-  if (up > 1.0) return vec3(0.0);
-  // Flames lean with the hand, more towards their tips.
-  float x = place.x - lean.x * near * 1.1 * up * up + shift;
-  float wide = base * 0.86 * 1596.0 / 576.0;
-  float across = fract(x / wide);
-  vec3 c = light(vec2(clamp(across, 0.0008, 0.9992) * BED, 1.0 - up * 0.985 - 0.008));
-  return c * smoothstep(1.0, 0.8, up) * (1.0 + near * 0.3);
+vec3 strip(float x, float up, float scale) {
+  float across = fract(x / (scale * 0.86 * 1596.0 / 576.0));
+  return light(vec2(clamp(across, 0.0008, 0.9992) * BED, 1.0 - up * 0.985 - 0.008)) * smoothstep(1.0, 0.8, up);
 }
 
-vec3 torch(vec2 place, float scale, float mirror, vec2 offset) {
-  float tall = 430.0 * scale * (0.35 + 0.65 * min(fuel, 1.3)), wide = tall * 324.0 / 576.0;
-  vec2 from = place - hand - offset;
-  float up = from.y / tall + 0.06;
-  if (up < 0.0 || up > 1.0 || fuel < 0.02) return vec3(0.0);
-  float bend = up * up;
-  float x = (from.x - lean.x * bend * scale) / (wide * mix(0.62, 1.0, up)) * mirror + 0.5;
-  if (x < 0.0 || x > 1.0) return vec3(0.0);
-  vec3 c = light(vec2(BED + clamp(x, 0.004, 0.996) * (1.0 - BED), 1.0 - clamp(up, 0.004, 0.996)));
-  // The film is cut off at its sides and foot. Fade those edges out.
-  float edge = smoothstep(0.0, 0.2, x) * smoothstep(1.0, 0.8, x) * smoothstep(0.0, 0.13, up) * smoothstep(1.0, 0.8, up);
-  return c * edge * min(fuel * 1.3, 1.25);
+vec3 bed(vec2 place, float base, float shift) {
+  // Lower behind the words, higher on the free side. Only the height changes, never the width.
+  float tall = base * mix(0.6, 1.0, smoothstep(0.15, 0.7, uv.x)) * mix(0.3, 1.0, catching) * (1.0 + 0.2 * fuel);
+  float up = place.y / tall;
+  if (up > 1.0) return vec3(0.0);
+  return strip(place.x - lean * 0.25 * up * up + shift, up, base) * (1.0 + 0.2 * fuel);
+}
+
+/** The blaze. Its outline is a hill, so its edges are real flame tips and never a faded-out box. */
+vec3 blaze(vec2 place, float height, float spread, float scale, float shift) {
+  if (fuel < 0.02) return vec3(0.0);
+  float rise = clamp(place.y / max(height, 1.0), 0.0, 1.0);
+  float from = (place.x - hand - lean * rise * rise) / spread;
+  float tall = height * exp(-from * from);
+  float up = place.y / max(tall, 1.0);
+  if (up > 1.0) return vec3(0.0);
+  return strip(place.x - lean * up * up + shift, up, scale) * smoothstep(0.0, 70.0, tall);
 }
 
 void main() {
@@ -66,13 +62,20 @@ void main() {
   float tall = clamp(size.y * 0.47, 250.0, 480.0);
   // Two layers of the same film at different sizes, so the eye finds no pattern.
   vec3 fire = bed(place, tall, 130.0) + bed(place, tall * 0.6, size.x * 0.41) * 0.7;
-  fire += torch(place, 1.0, 1.0, vec2(0.0)) + torch(place, 0.66, -1.0, vec2(-16.0, 4.0)) * 0.75;
+  float spread = clamp(size.x * 0.13, 95.0, 190.0);
+  fire += blaze(place, reach, spread, size.y * 0.78, size.x * 0.23) * 1.25;
+  fire += blaze(place, reach * 0.74, spread * 1.45, size.y * 0.56, size.x * 0.67);
+
+  // Where layers pile up, hold the brightness back without changing the colour, so the hottest part
+  // keeps its flames and does not turn into a flat yellow patch.
+  float peak = max(fire.r, max(fire.g, fire.b));
+  if (peak > 1.1) fire *= (1.1 + 0.45 * (1.0 - exp((1.1 - peak) / 0.9))) / peak;
 
   // Fire lights the dark around it.
   float pulse = 0.92 + 0.08 * sin(time * 9.0) * sin(time * 5.3 + 1.0);
   float foot = exp(-place.y / (size.y * 0.24)) * catching * mix(0.45, 1.0, uv.x);
-  float around = exp(-length((place - hand - vec2(0.0, 90.0)) / vec2(1.0, 1.25)) / 190.0) * fuel;
-  vec3 ground = vec3(0.051, 0.043, 0.039) + vec3(0.3, 0.085, 0.018) * (foot * 0.62 + around * 0.5) * pulse;
+  float around = exp(-length((place - vec2(hand, reach * 0.45)) / vec2(1.0, 1.5)) / 230.0) * min(fuel, 1.2);
+  vec3 ground = vec3(0.051, 0.043, 0.039) + vec3(0.3, 0.085, 0.018) * (foot * (0.62 + 0.25 * fuel) + around * 0.75) * pulse;
 
   // Keep the headline readable.
   float reading = smoothstep(words.x + 90.0, words.x - 40.0, place.x) * smoothstep(words.y - 50.0, words.y + 30.0, place.y);
@@ -90,8 +93,8 @@ export type Fire = {
   step: (seconds: number) => void;
   resize: () => void;
   keepClear: (right: number, bottom: number) => void;
-  /** Where the flame really is: it lags a little behind the pointer. */
-  at: () => { x: number; y: number; fuel: number };
+  /** The tip of the blaze, which lags a little behind the pointer. */
+  at: () => { x: number; y: number };
   stop: () => void;
 };
 
@@ -128,11 +131,11 @@ export function startFire(canvas: HTMLCanvasElement, source: string): Fire | nul
   Object.assign(film, { src: source, muted: true, loop: true, playsInline: true, preload: "auto", crossOrigin: "anonymous" });
 
   const where = (name: string) => gl.getUniformLocation(program, name);
-  const spots = { size: where("size"), hand: where("hand"), lean: where("lean"), fuel: where("fuel"), catching: where("catching"), words: where("words"), time: where("time") };
+  const spots = { size: where("size"), hand: where("hand"), reach: where("reach"), lean: where("lean"), fuel: where("fuel"), catching: where("catching"), words: where("words"), time: where("time") };
   const size = { width: 1, height: 1 };
   const words = { right: 0, bottom: 1e4 };
   const goal = { x: 0, y: 0, here: false, speed: 0 };
-  const flame = { x: 0, y: 0, lean: 0, swing: 0, fuel: 0 };
+  const flame = { x: 0, y: 0, lean: 0, swing: 0, fuel: 0, reach: 0 };
   let [time, catching, shownFrame] = [0, 0, -1];
 
   const resize = () => {
@@ -147,10 +150,10 @@ export function startFire(canvas: HTMLCanvasElement, source: string): Fire | nul
     film,
     resize,
     keepClear: (right, bottom) => void Object.assign(words, { right, bottom }),
-    at: () => ({ x: flame.x, y: flame.y, fuel: flame.fuel }),
+    at: () => ({ x: flame.x + flame.lean * 0.5, y: size.height - flame.reach }),
     point: (x, y) => {
       if (!goal.here && flame.fuel < 0.05) Object.assign(flame, { x, y, lean: 0, swing: 0 });
-      goal.speed += Math.hypot(x - goal.x, y - goal.y);
+      goal.speed += goal.here ? Math.hypot(x - goal.x, y - goal.y) : 0;
       Object.assign(goal, { x, y, here: true });
     },
     leave: () => (goal.here = false),
@@ -176,13 +179,22 @@ export function startFire(canvas: HTMLCanvasElement, source: string): Fire | nul
       flame.lean += flame.swing * dt;
       // Moving air feeds a fire: it burns higher while the hand moves.
       goal.speed *= Math.exp(-dt * 3.2);
-      const wanted = goal.here ? 0.8 + Math.min(goal.speed / 520, 0.5) : 0;
+      const wanted = goal.here ? 0.9 + Math.min(goal.speed / 520, 0.45) : 0;
       flame.fuel += (wanted - flame.fuel) * (1 - Math.exp(-dt * (wanted > flame.fuel ? 4.5 : 1.9)));
+
+      // The blaze climbs a little past the pointer. Beside the headline it has the whole height, and
+      // under the words it stops below them, so it never has to be dimmed to keep them readable.
+      const open = Math.min(Math.max((flame.x - words.right - 40) / 180, 0), 1);
+      const roof = Math.max(size.height - words.bottom + 10, size.height * 0.3);
+      const most = roof + (size.height * 1.05 - roof) * open;
+      const climb = Math.max(size.height - flame.y + size.height * 0.14, size.height * 0.5);
+      flame.reach = Math.min(climb * Math.min(flame.fuel, 1.35), most);
 
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.uniform2f(spots.size, size.width, size.height);
-      gl.uniform2f(spots.hand, flame.x, size.height - flame.y);
-      gl.uniform2f(spots.lean, flame.lean, 0);
+      gl.uniform1f(spots.hand, flame.x);
+      gl.uniform1f(spots.reach, flame.reach);
+      gl.uniform1f(spots.lean, flame.lean);
       gl.uniform1f(spots.fuel, flame.fuel);
       gl.uniform1f(spots.catching, catching);
       gl.uniform2f(spots.words, words.right, size.height - words.bottom);

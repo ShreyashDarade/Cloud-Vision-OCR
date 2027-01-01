@@ -6,6 +6,7 @@ import "@/styles/kit/cards.css";
 import "@/styles/kit/motion.css";
 import "@/styles/kit/layout.css";
 import "@/styles/tokens.css";
+import "@/styles/public.css";
 
 // Downloaded when the site is built and served from our own address.
 const text = Schibsted_Grotesk({ subsets: ["latin", "latin-ext"], variable: "--font-schibsted" });

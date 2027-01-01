@@ -1,10 +1,4 @@
-.fire { position: absolute; inset: 0; overflow: hidden; background: #0d0b0a; pointer-events: none; font-family: var(--font-display); }
-.fire canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* It starts under the fixed header, which would cover it anyway. */
+.layer { position: absolute; z-index: 0; inset: var(--nav) 0 0; width: 100%; height: calc(100% - var(--nav)); pointer-events: none; }
 /* Without WebGL: one frame of the same footage. */
-.fire[data-still] { background: linear-gradient(#0d0b0a 30%, transparent 75%), url("/fire/flames-still.jpg") 50% 100% / max(100%, 1200px) auto no-repeat, #0d0b0a; }
-.pause {
-  position: absolute; z-index: 3; right: var(--gut, 24px); bottom: 24px; height: 44px; padding: 0 16px;
-  border: 1px solid rgb(247 241 234 / 0.4); border-radius: 8px; background: rgb(13 11 10 / 0.72); color: #f7f1ea;
-  font: 500 14px/1 var(--font-text); cursor: pointer;
-}
-.pause:hover { background: #0d0b0a; border-color: #f7f1ea; }
+img.layer { object-fit: cover; object-position: 50% 100%; opacity: 0.8; }

@@ -1,0 +1,27 @@
+.map { display: grid; grid-template: minmax(0, 1fr) / repeat(12, minmax(0, 1fr)); column-gap: var(--gutter); height: clamp(420px, calc(100svh - 400px), 520px); }
+.page { grid-column: 1 / 6; align-self: center; width: 100%; height: auto; border-radius: 16px; }
+.lines { grid-column: 6 / 8; width: calc(100% + var(--gutter)); margin-left: calc(-1 * var(--gutter)); height: 100%; overflow: visible; }
+.lines path { fill: none; stroke: #5a4b40; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.lines [data-route="free"] path { stroke: #9fd6a6; }
+.lines [data-route="paid"] path { stroke-dasharray: 5 7; }
+.lines path.pulse { opacity: 0; stroke: #ff8a2b; stroke-width: 5; stroke-linecap: round; stroke-dasharray: 5 100; }
+.lines [data-route="free"] path.pulse { stroke: #e4ffe7; }
+/* Nothing travels to a provider until somebody asks for it. */
+.lines [data-route="paid"] path.pulse { display: none; }
+.map[data-moving] .pulse { opacity: 1; animation: travel 3s linear infinite; }
+.map[data-moving] [data-route="own"] .pulse { animation-delay: -1.5s; }
+@keyframes travel { from { stroke-dashoffset: 5; } to { stroke-dashoffset: -100; } }
+.places { grid-column: 8 / -1; display: grid; grid-template-rows: repeat(3, 1fr); margin: 0; padding: 0; list-style: none; }
+.places li { display: grid; align-content: center; gap: 6px; margin: 0; }
+.places strong { font-size: 24px; font-weight: 500; line-height: 1.25; }
+.places [data-route="free"] strong { color: #9fd6a6; }
+.places p { max-width: 50ch; margin: 0; color: var(--p-muted); font-size: 17px; line-height: 1.5; }
+.places div { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+@media (max-width: 1023px) {
+  .map { grid-template: none / 1fr; gap: 20px; height: auto; }
+  .page, .places { grid-column: auto; }
+  .lines { display: none; }
+  .places { grid-template-rows: none; gap: 20px; }
+}
+@media (max-width: 639px) { .places strong { font-size: 20px; } .places p { font-size: 16px; } .places a { display: inline-flex; align-items: center; min-height: 44px; } }
+@media (prefers-reduced-motion: reduce) { .map[data-moving] .pulse { animation: none; opacity: 0; } }
