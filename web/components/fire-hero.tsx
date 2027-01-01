@@ -1,16 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import reading from "@/content/sample-reading.json";
 import { startFire, type Fire } from "@/lib/fire";
 import { setMotion, useMotion } from "@/lib/motion-switch";
 import styles from "./fire-hero.module.css";
 
-type Spark = { x: number; y: number; vx: number; vy: number; age: number; life: number; size: number; turn: number; spin: number; letter: string };
+type Spark = { x: number; y: number; vx: number; vy: number; age: number; life: number; size: number; sway: number };
 
-// The sparks are letters read from the 1915 page further down.
-const LETTERS = [...reading.lines.map((line) => line.text).join("").replace(/[^A-Za-z0-9&]/g, "")];
-const MOST_SPARKS = 110;
+const MOST_SPARKS = 190;
 
 /** Fire behind the first screen. The pointer feeds it, a press throws sparks. */
 export function FireHero() {
@@ -58,8 +55,9 @@ export function FireHero() {
       overlay.width = Math.round(width * ratio);
       overlay.height = Math.round(height * ratio);
       pen.setTransform(ratio, 0, 0, ratio, 0, 0);
-      pen.textAlign = "center";
-      pen.textBaseline = "middle";
+      pen.lineCap = "round";
+      // Light adds up where sparks cross.
+      pen.globalCompositeOperation = "lighter";
     };
     const throwSpark = (x: number, y: number, force: number) => {
       if (sparks.length >= MOST_SPARKS) return;
@@ -68,17 +66,15 @@ export function FireHero() {
         vx: (Math.random() - 0.5) * 70 * force,
         vy: -(50 + Math.random() * 110) * force,
         age: 0,
-        life: 1.8 + Math.random() * 2.6,
-        size: 11 + Math.random() * 15,
-        turn: (Math.random() - 0.5) * 0.9,
-        spin: (Math.random() - 0.5) * 2.4,
-        letter: LETTERS[Math.floor(Math.random() * LETTERS.length)] ?? "a",
+        life: 0.9 + Math.random() * 2.3,
+        size: 0.7 + Math.random() ** 3 * 2.1,
+        sway: Math.random() * 9,
       });
     };
 
     const drawSparks = (dt: number) => {
       pen.clearRect(0, 0, width, height);
-      debt += dt * (9 + (hand.here ? 16 + Math.min(hand.moved, 40) : 0));
+      debt += dt * (16 + (hand.here ? 30 + Math.min(hand.moved, 90) : 0));
       hand.moved *= Math.exp(-dt * 4);
       hand.vx *= Math.exp(-dt * 6);
       hand.vy *= Math.exp(-dt * 6);
@@ -93,27 +89,28 @@ export function FireHero() {
           sparks.splice(index, 1);
           continue;
         }
-        const sway = Math.sin(spark.age * 2.3 + spark.size) * 26 + Math.sin(spark.age * 5.1 + spark.turn * 9) * 12;
+        const sway = Math.sin(spark.age * 3.1 + spark.sway) * 30 + Math.sin(spark.age * 7.7 + spark.sway * 3) * 16;
         spark.vy -= 24 * dt;
         // Moving the pointer drags nearby sparks along, like a hand through smoke.
         const [dx, dy] = [spark.x - hand.x, spark.y - hand.y];
         const pull = hand.here ? Math.exp(-(dx * dx + dy * dy) / 16000) : 0;
         spark.vx += hand.vx * pull * dt * 9;
         spark.vy += hand.vy * pull * dt * 9;
-        spark.spin += hand.vx * pull * dt * 0.05;
+        const [fromX, fromY] = [spark.x, spark.y];
         spark.x += (spark.vx + sway) * dt;
         spark.y += spark.vy * dt;
-        spark.turn += spark.spin * dt;
+        // A spark is a short streak: the distance it covers while the eye is open.
         const left = 1 - spark.age / spark.life;
-        pen.save();
-        pen.translate(spark.x, spark.y);
-        pen.rotate(spark.turn);
-        pen.globalAlpha = Math.min(left * 1.8, 1) * (0.78 + 0.22 * Math.sin(spark.age * 21));
-        pen.fillStyle = left > 0.66 ? "#ffe2a6" : left > 0.33 ? "#ff9a3d" : "#c8502a";
-        pen.font = `500 ${spark.size}px ${getComputedStyle(overlay).fontFamily}`;
-        pen.fillText(spark.letter, 0, 0);
-        pen.restore();
+        const stretch = Math.min(0.032 / Math.max(dt, 0.008), 3);
+        pen.globalAlpha = Math.min(left * 1.7, 1) * (0.72 + 0.28 * Math.sin(spark.age * 31 + spark.sway));
+        pen.strokeStyle = left > 0.6 ? "#ffe9b8" : left > 0.3 ? "#ffa13c" : "#e0481a";
+        pen.lineWidth = spark.size * (0.5 + left * 0.7);
+        pen.beginPath();
+        pen.moveTo(spark.x, spark.y);
+        pen.lineTo(spark.x - (spark.x - fromX) * stretch, spark.y - (spark.y - fromY) * stretch + 0.5);
+        pen.stroke();
       }
+      pen.globalAlpha = 1;
     };
 
     const tick = (now: number) => {
@@ -138,7 +135,7 @@ export function FireHero() {
     const press = (event: PointerEvent) => {
       if (!moving.current) return;
       fire.burst(...place(event));
-      for (let count = 0; count < 26; count++) throwSpark(hand.x, hand.y, 2.1);
+      for (let count = 0; count < 60; count++) throwSpark(hand.x, hand.y, 2.1);
     };
     const leave = () => {
       hand.here = false;
@@ -150,11 +147,6 @@ export function FireHero() {
       setWorks(false);
     };
 
-    // The letters are drawn once the typeface has arrived.
-    void document.fonts.ready.then(() => {
-      canvas.width = 0;
-      fit();
-    });
     fit();
     before = performance.now();
     frame = requestAnimationFrame(tick);

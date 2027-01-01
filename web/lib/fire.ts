@@ -40,12 +40,12 @@ void main() {
   // Low behind the words on the left, higher on the right.
   embers *= mix(0.62, 1.0, smoothstep(0.25, 0.7, uv.x));
   float near = exp(-pow((x - pointer.x * aspect) * 4.5, 2.0)) * fuel * smoothstep(0.8, 0.0, pointer.y);
-  float bed = smoothstep(0.03, 0.0, uv.y) * smoothstep(0.17, 0.42, embers + near * 0.22) * (0.95 + near * 0.75);
+  float bed = smoothstep(0.03, 0.0, uv.y) * smoothstep(0.17, 0.42, embers + near * 0.17) * (0.9 + near * 0.42);
   vec2 away = vec2((uv.x - pointer.x) * aspect, uv.y - pointer.y);
   float flicker = 0.6 + 0.7 * layers(vec2(x * 14.0, uv.y * 14.0 - time * 5.0));
   float log = exp(-dot(away, away) / 0.0006) * fuel * flicker;
   now.r = max(now.r, bed);
-  now.r = min(now.r + log * dt * 13.0, 1.35);
+  now.r = min(now.r + log * dt * 10.0, max(now.r, 1.12));
   result = now;
 }`,
   force: `${HEAD} uniform sampler2D velocity, heat; uniform float dt, time; uniform vec4 pointer; uniform float fuel;${NOISE}
@@ -84,66 +84,36 @@ void main() {
   float b = texture(pressure, uv - vec2(0, texel.y)).x, t = texture(pressure, uv + vec2(0, texel.y)).x;
   result = vec4(texture(velocity, uv).xy - 0.5 * vec2(r - l, t - b), 0.0, 1.0);
 }`,
-  // The fire is drawn only with letters. Each one sits in a cell, and the air in that cell
-  // pushes, leans and swells it.
-  show: `${HEAD} uniform sampler2D heat, velocity, glyphs; uniform float time; uniform vec4 grid;${NOISE}
+  show: `${HEAD} uniform sampler2D heat, velocity; uniform float time;${NOISE}
+// Colours of burning gas, from barely glowing to white hot.
 vec3 flame(float t) {
-  vec3 c = mix(vec3(0.12, 0.02, 0.008), vec3(0.5, 0.06, 0.012), smoothstep(0.03, 0.2, t));
-  c = mix(c, vec3(0.95, 0.24, 0.025), smoothstep(0.16, 0.42, t));
-  c = mix(c, vec3(1.0, 0.57, 0.1), smoothstep(0.4, 0.78, t));
-  return mix(c, vec3(1.0, 0.91, 0.64), smoothstep(0.78, 1.2, t));
-}
-float letter(vec2 cellId, vec2 inside, out float t) {
-  vec2 middle = (cellId + 0.5) * grid.xy;
-  vec2 air = texture(velocity, middle).xy;
-  float own = hash(cellId + 3.7);
-  t = textureLod(heat, middle, 1.0).r;
-  t *= 0.72 + 0.6 * layers(vec2(cellId.x * 0.31, cellId.y * 0.2 - time * 1.6));
-  inside -= clamp(air * vec2(0.55, 0.3), -0.42, 0.42);
-  float lean = clamp(air.x * 1.5, -0.9, 0.9) + (own - 0.5) * 0.35;
-  inside = mat2(cos(lean), -sin(lean), sin(lean), cos(lean)) * inside;
-  inside /= 0.74 + min(t, 1.1) * 0.5;
-  if (t < 0.05 || abs(inside.x) > 0.5 || abs(inside.y) > 0.5) return 0.0;
-  float turn = floor(time * (1.5 + own * 3.0) + own * 31.0);
-  float index = clamp(floor(min(t, 1.05) / 1.05 * grid.z + (hash(cellId + turn) - 0.5) * 5.0), 0.0, grid.z - 1.0);
-  return textureLod(glyphs, vec2((index + inside.x + 0.5) / grid.z, 0.5 - inside.y), 0.0).r;
+  vec3 c = mix(vec3(0.0), vec3(0.17, 0.012, 0.002), smoothstep(0.02, 0.14, t));
+  c = mix(c, vec3(0.62, 0.075, 0.008), smoothstep(0.1, 0.32, t));
+  c = mix(c, vec3(0.98, 0.3, 0.025), smoothstep(0.27, 0.52, t));
+  c = mix(c, vec3(1.0, 0.62, 0.13), smoothstep(0.5, 0.8, t));
+  return mix(c, vec3(1.0, 0.93, 0.7), smoothstep(0.82, 1.25, t));
 }
 void main() {
-  vec2 cellId = floor(uv / grid.xy), inside = fract(uv / grid.xy) - 0.5;
-  vec3 light = vec3(0.0);
-  // A pushed letter can reach into the cells beside it.
-  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
-    vec2 next = vec2(x, y); float t;
-    float shape = letter(cellId + next, inside - next, t);
-    light = max(light, flame(t) * shape * smoothstep(0.05, 0.2, t));
-  }
-  float glow = textureLod(heat, uv, 3.0).r * 0.16 + textureLod(heat, uv, 5.0).r * 0.3 + textureLod(heat, uv, 6.5).r * 0.45;
-  result = vec4(vec3(0.051, 0.043, 0.039) + vec3(0.42, 0.095, 0.02) * glow + light, 1.0);
+  vec2 p = vec2(uv.x * aspect, uv.y);
+  vec2 air = texture(velocity, uv).xy;
+  // Fine turbulence, too small for the simulation, carried along by the air.
+  vec2 drift = p * vec2(13.0, 8.0) - vec2(air.x * 0.5, time * 2.1);
+  float coarse = layers(drift), fine = layers(drift * 2.7 + coarse * 1.8);
+  vec2 bend = (vec2(coarse, fine) - 0.5) * vec2(0.014, 0.02);
+  float body = texture(heat, uv + bend).r;
+  // Thin flame is torn into wisps. The hot core stays whole.
+  float torn = body - (1.0 - 0.62 * smoothstep(0.35, 0.95, body)) * (fine * 0.36 + coarse * 0.14) * smoothstep(0.0, 0.12, uv.y);
+  float t = max(torn, 0.0) * (0.7 + 0.52 * fine);
+  float glow = textureLod(heat, uv, 3.5).r * 0.14 + textureLod(heat, uv, 5.0).r * 0.3 + textureLod(heat, uv, 6.5).r * 0.5;
+  vec3 c = vec3(0.051, 0.043, 0.039) + vec3(0.38, 0.085, 0.018) * glow + flame(t);
+  c = c / (1.0 + max(max(c.r, c.g), c.b) * 0.12) * 1.1;
+  result = vec4(c + (hash(uv * 913.0 + fract(time)) - 0.5) / 200.0, 1.0);
 }`,
 } as const;
 
 type Pass = { program: WebGLProgram; at: (name: string) => WebGLUniformLocation | null };
 type Target = { texture: WebGLTexture; buffer: WebGLFramebuffer; width: number; height: number };
 type Pair = { read: Target; write: Target; swap: () => void };
-
-// From thin to dense, so brighter parts of the flame are fuller letters.
-const LETTERS = "iltrjcfvszxyeoaunkbdpqghwmRSEKAXNHBQMW";
-
-/** Every letter in one strip, drawn in the site's own typeface. */
-function drawLetters(width: number, height: number, family: string): HTMLCanvasElement {
-  const strip = document.createElement("canvas");
-  strip.width = width * LETTERS.length;
-  strip.height = height;
-  const pen = strip.getContext("2d");
-  if (pen) {
-    pen.fillStyle = "#fff";
-    pen.textAlign = "center";
-    pen.textBaseline = "middle";
-    pen.font = `600 ${Math.round(height * 0.92)}px ${family}`;
-    [...LETTERS].forEach((letter, index) => pen.fillText(letter, (index + 0.5) * width, height * 0.5));
-  }
-  return strip;
-}
 
 export type Fire = {
   point: (x: number, y: number) => void;
@@ -225,8 +195,6 @@ export function startFire(canvas: HTMLCanvasElement): Fire | null {
   };
 
   let velocity: Pair, heat: Pair, pressure: Pair, divergence: Target;
-  const glyphs: Target = { texture: gl.createTexture(), buffer: gl.createFramebuffer(), width: 1, height: 1 };
-  const cell = { width: 1, height: 1 };
   let aspect = 1;
   let time = 20;
   const words = { right: 0, bottom: 1 };
@@ -243,20 +211,10 @@ export function startFire(canvas: HTMLCanvasElement): Fire | null {
     aspect = width / height;
     if (velocity) drop(velocity.read, velocity.write, heat.read, heat.write, pressure.read, pressure.write, divergence);
     const size = (rows: number): [number, number] => [Math.max(Math.round(rows * aspect), 2), rows];
-    velocity = pair(...size(128));
-    pressure = pair(...size(128));
-    divergence = target(...size(128), false);
-    heat = pair(...size(288), true);
-    // Cells in screen pixels, a little larger on large screens.
-    const tall = Math.max(13, Math.min(17, box.height / 54)) * ratio;
-    [cell.width, cell.height] = [(tall * 0.66) / width, tall / height];
-    gl!.bindTexture(gl!.TEXTURE_2D, glyphs.texture);
-    gl!.pixelStorei(gl!.UNPACK_ALIGNMENT, 1);
-    gl!.texImage2D(gl!.TEXTURE_2D, 0, gl!.R8, gl!.RED, gl!.UNSIGNED_BYTE, drawLetters(Math.round(tall), Math.round(tall * 1.5), getComputedStyle(canvas).fontFamily));
-    gl!.texParameteri(gl!.TEXTURE_2D, gl!.TEXTURE_MIN_FILTER, gl!.LINEAR);
-    gl!.texParameteri(gl!.TEXTURE_2D, gl!.TEXTURE_MAG_FILTER, gl!.LINEAR);
-    gl!.texParameteri(gl!.TEXTURE_2D, gl!.TEXTURE_WRAP_S, gl!.CLAMP_TO_EDGE);
-    gl!.texParameteri(gl!.TEXTURE_2D, gl!.TEXTURE_WRAP_T, gl!.CLAMP_TO_EDGE);
+    velocity = pair(...size(144));
+    pressure = pair(...size(144));
+    divergence = target(...size(144), false);
+    heat = pair(...size(360), true);
   }
 
   function run(pass: Pass, out: Target | null, textures: Record<string, Target>, numbers: Record<string, number | number[]> = {}) {
@@ -307,7 +265,7 @@ export function startFire(canvas: HTMLCanvasElement): Fire | null {
     gl!.activeTexture(gl!.TEXTURE0);
     gl!.bindTexture(gl!.TEXTURE_2D, heat.read.texture);
     gl!.generateMipmap(gl!.TEXTURE_2D);
-    run(passes.show, null, { heat: heat.read, velocity: velocity.read, glyphs }, { time, grid: [cell.width, cell.height, LETTERS.length] });
+    run(passes.show, null, { heat: heat.read, velocity: velocity.read }, { time });
 
     const slow = Math.exp(-dt * 7);
     pointer.vx *= slow;
@@ -315,9 +273,6 @@ export function startFire(canvas: HTMLCanvasElement): Fire | null {
   }
 
   resize();
-  // Burn in before the first picture, so the fire is already there.
-  for (let frame = 0; frame < 70; frame++) step(1 / 30);
-
   return {
     point: (x, y) => {
       pointer.vx = Math.max(-2, Math.min(2, pointer.vx + (x - pointer.x) * aspect * 9));

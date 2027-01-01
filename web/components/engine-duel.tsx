@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import styles from "./engine-duel.module.css";
 
 type Side = { id: string; name: string; seconds: number; text: string };
@@ -42,7 +42,7 @@ export function EngineDuel({ sides }: { sides: [Side, Side] }) {
             <header><h3>{side.name}</h3><span>{side.seconds} seconds</span></header>
             <p>
               {tokens[index]!.map((token, place) => (
-                <span key={place} data-differs={!token.same || undefined} data-on={token.pair === at || undefined} onPointerEnter={() => setAt(token.pair)}>{token.text} </span>
+                <Fragment key={place}><span data-differs={!token.same || undefined} data-on={token.pair === at || undefined} onPointerEnter={() => setAt(token.pair)}>{token.text}</span>{" "}</Fragment>
               ))}
             </p>
             {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- public pages load in full */}

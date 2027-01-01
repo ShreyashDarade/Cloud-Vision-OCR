@@ -4,8 +4,11 @@
 .hero h1 { max-width: 13ch; text-wrap: balance; }
 .hero :global(.hero__lead) { max-width: 40ch; margin-top: 20px; }
 .hero :global(.btn-row) { margin-top: 32px; }
-.stage { position: relative; height: min(560px, calc(100svh - 330px)); min-height: 420px; }
-  .stage { height: calc(100svh - 300px); }
-  }
+
 .statement { display: grid; align-items: center; }
-.statement p { margin: 0; max-width: 21em; font: var(--display-weight) clamp(30px, 4.6vw, 62px)/1.14 var(--font-display); letter-spacing: var(--display-tracking); }
+.statement p {
+  margin: 0;
+  max-width: 21em;
+  font: var(--display-weight) clamp(30px, 4.6vw, 62px) / 1.14 var(--font-display);
+  letter-spacing: var(--display-tracking);
+}

@@ -4,10 +4,25 @@ import { useEffect, useRef } from "react";
 import { useMotion } from "@/lib/motion-switch";
 import styles from "./ember-field.module.css";
 
-type Ember = { x: number; y: number; vx: number; vy: number; size: number; turn: number; spin: number; letter: string; heat: number; seed: number };
-const LETTERS = "aeioulmnrstdhcfgpbyvkwAGRSENT&?";
+type Ember = { x: number; y: number; vx: number; vy: number; size: number; heat: number; seed: number };
 
-/** Cooling letters that drift up behind the whole page. The pointer stirs and rekindles them. */
+/** One soft glow, drawn once and stamped under every ember. */
+function drawHalo(): HTMLCanvasElement {
+  const stamp = document.createElement("canvas");
+  stamp.width = stamp.height = 64;
+  const pen = stamp.getContext("2d");
+  if (pen) {
+    const light = pen.createRadialGradient(32, 32, 0, 32, 32, 32);
+    light.addColorStop(0, "rgb(255 120 30 / 0.9)");
+    light.addColorStop(0.35, "rgb(255 90 20 / 0.22)");
+    light.addColorStop(1, "rgb(255 80 10 / 0)");
+    pen.fillStyle = light;
+    pen.fillRect(0, 0, 64, 64);
+  }
+  return stamp;
+}
+
+/** Cooling embers that drift up behind the whole page. The pointer stirs and rekindles them. */
 export function EmberField() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const playing = useMotion();
@@ -19,7 +34,7 @@ export function EmberField() {
     let [width, height, frame, before] = [0, 0, 0, performance.now()];
     const hand = { x: -999, y: -999, vx: 0, vy: 0 };
     const embers: Ember[] = [];
-    const family = getComputedStyle(element).fontFamily;
+    const halo = drawHalo();
 
     const fit = () => {
       const ratio = Math.min(window.devicePixelRatio || 1, 1.5);
@@ -27,15 +42,13 @@ export function EmberField() {
       element.width = width * ratio;
       element.height = height * ratio;
       pen.setTransform(ratio, 0, 0, ratio, 0, 0);
-      pen.textAlign = "center";
-      pen.textBaseline = "middle";
+      pen.globalCompositeOperation = "lighter";
       const wanted = Math.round(Math.min((width * height) / 15000, 90));
       while (embers.length < wanted) embers.push(born(Math.random() * height));
       embers.length = wanted;
     };
     const born = (y: number): Ember => ({
-      x: Math.random() * window.innerWidth, y, vx: 0, vy: -(9 + Math.random() * 20), size: 11 + Math.random() * 15,
-      turn: Math.random() * 6, spin: (Math.random() - 0.5) * 0.5, letter: LETTERS[Math.floor(Math.random() * LETTERS.length)] ?? "a", heat: 0, seed: Math.random() * 9,
+      x: Math.random() * window.innerWidth, y, vx: 0, vy: -(9 + Math.random() * 20), size: 0.8 + Math.random() ** 2 * 2.2, heat: 0, seed: Math.random() * 9,
     });
     const tick = (now: number) => {
       frame = requestAnimationFrame(tick);
@@ -52,17 +65,19 @@ export function EmberField() {
         ember.heat += (near * 1.15 - ember.heat) * Math.min(dt * (near > ember.heat ? 8 : 0.9), 1);
         ember.x += ember.vx * dt;
         ember.y += ember.vy * dt;
-        ember.turn += (ember.spin + ember.vx * 0.012) * dt;
         if (ember.y < -30 || ember.x < -60 || ember.x > width + 60) embers[index] = born(height + 20);
         const hot = Math.min(ember.heat, 1);
-        pen.save();
-        pen.translate(ember.x, ember.y);
-        pen.rotate(ember.turn);
-        pen.globalAlpha = 0.17 + hot * 0.83;
-        pen.fillStyle = hot > 0.6 ? "#ffd894" : hot > 0.22 ? "#ff8a2b" : "#9a5a3c";
-        pen.font = `500 ${ember.size * (1 + hot * 0.45)}px ${family}`;
-        pen.fillText(ember.letter, 0, 0);
-        pen.restore();
+        const flicker = 0.75 + 0.25 * Math.sin(now / 130 + ember.seed * 7);
+        const radius = ember.size * (1 + hot * 0.9);
+        // A soft halo, then the ember itself.
+        const reach = radius * (7 + hot * 8);
+        pen.globalAlpha = (0.16 + hot * 0.5) * flicker;
+        pen.drawImage(halo, ember.x - reach, ember.y - reach, reach * 2, reach * 2);
+        pen.globalAlpha = (0.3 + hot * 0.7) * flicker;
+        pen.fillStyle = hot > 0.6 ? "#ffe2a6" : hot > 0.22 ? "#ff9a3d" : "#b6481c";
+        pen.beginPath();
+        pen.arc(ember.x, ember.y, radius, 0, 7);
+        pen.fill();
       }
       hand.vx *= Math.exp(-dt * 5);
       hand.vy *= Math.exp(-dt * 5);

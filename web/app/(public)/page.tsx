@@ -3,7 +3,7 @@ import { EngineDuel } from "@/components/engine-duel";
 import { FireHero } from "@/components/fire-hero";
 import { LiveText } from "@/components/live-text";
 import { PageDemos } from "@/components/page-demos";
-import { ReadingWindow } from "@/components/reading-window";
+import { ProductFilm } from "@/components/product-film";
 import { SiteFooter } from "@/components/site-footer";
 import { getEngine, type EngineWithEvidence } from "@/lib/server";
 import styles from "./landing.module.css";
@@ -48,9 +48,9 @@ export default async function Landing() {
         <section className="section" id="result" aria-labelledby="result-h">
           <div className="wrap">
             <div className="section-head">
-              <h2 id="result-h"><LiveText quiet="Point at a line to find it.">The page beside its text.</LiveText></h2>
+              <h2 id="result-h"><LiveText quiet="A real page and its real result.">One page from 1915, start to finish.</LiveText></h2>
             </div>
-            <div className={styles.stage}><ReadingWindow /></div>
+            <ProductFilm />
           </div>
         </section>
 
