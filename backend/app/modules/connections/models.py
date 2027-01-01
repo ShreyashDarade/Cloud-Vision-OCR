@@ -2,6 +2,7 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import ForeignKey, LargeBinary, String
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base, Identified
@@ -32,6 +33,7 @@ class Connection(Identified, Base):
     status_reason: Mapped[str | None] = mapped_column(String(300))
     checked_at: Mapped[datetime | None]
     monthly_page_cap: Mapped[int | None]
+    models: Mapped[list[dict[str, str]]] = mapped_column(JSONB, default=list)
 
 
 class ConnectionEvent(Identified, Base):

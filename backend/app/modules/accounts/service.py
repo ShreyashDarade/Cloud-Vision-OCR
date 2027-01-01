@@ -306,10 +306,34 @@ def delete_account(user: User, password: str) -> None:
         others = repository.count_other_users(session, user.id)
         if user.role == "owner" and owners == 1 and others and get_settings().mode == "private":
             raise Conflict("last_owner", "You are the only owner. Remove the other accounts first.")
-        # The files go in a job, so a slow disk cannot leave a half-deleted account.
-        jobs.enqueue(session, "delete_files", {"prefix": f"accounts/{user.id}"})
-        jobs.delete_jobs_of(session, user.id)
-        repository.delete_user(session, user.id)
+        _erase(session, user.id)
+
+
+def _erase(session: Session, user_id: uuid.UUID) -> None:
+    # The files go in a job, so a slow disk cannot leave a half-deleted account.
+    jobs.enqueue(session, "delete_files", {"prefix": f"accounts/{user_id}"})
+    jobs.delete_jobs_of(session, user_id)
+    repository.delete_user(session, user_id)
+
+
+# Members of a private instance
+
+
+def list_members(user: User) -> list[User]:
+    require_owner(user)
+    with transaction() as session:
+        return repository.users(session)
+
+
+def remove_member(user: User, member_id: uuid.UUID, password: str) -> None:
+    require_owner(user)
+    require_password(user, password)
+    if member_id == user.id:
+        raise Conflict("own_account", "Delete your own account under Your account.")
+    with transaction() as session:
+        if session.get(User, member_id) is None:
+            raise NotFound("account")
+        _erase(session, member_id)
 
 
 # Sessions and invitations

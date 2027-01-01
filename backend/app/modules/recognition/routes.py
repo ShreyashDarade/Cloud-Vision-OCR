@@ -9,9 +9,9 @@ from sqlalchemy.orm import Session
 from app.api.dependencies import Confirmed
 from app.core.database import now, transaction
 from app.core.exceptions import Conflict, NotFound
-from app.core.storage import get_storage
+from app.core.storage import get_storage, in_pieces
 from app.modules.documents import repository as documents
-from app.modules.engines.registry import ENGINES
+from app.modules.engines.settings import all_engines
 from app.modules.recognition import planner, repository
 from app.modules.recognition.models import Run
 from app.modules.recognition.quality import compare
@@ -23,7 +23,7 @@ OTHER_NAMES = {"automatic": "Automatic", "file_text": "The file's own text"}
 
 def run_view(run: Run, done: int) -> RunView:
     view = RunView.model_validate(run)
-    engine = ENGINES.get(run.engine_id)
+    engine = all_engines().get(run.engine_id)
     view.engine_name = engine.name if engine else OTHER_NAMES.get(run.engine_id, run.engine_id)
     view.pages_done = done
     return view
@@ -95,14 +95,17 @@ def get_page_image(run_id: uuid.UUID, number: int, who: Confirmed) -> StreamingR
 
 
 def picture(keys: list[str]) -> StreamingResponse:
+    storage = get_storage()
     for key in keys:
         try:
-            file = get_storage().open(key)
+            file = storage.open(key)
         except FileNotFoundError:
             continue
-        return StreamingResponse(
-            file, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=3600"}
-        )
+        headers = {
+            "Cache-Control": "private, max-age=3600",
+            "Content-Length": str(storage.size(key)),
+        }
+        return StreamingResponse(in_pieces(file), media_type="image/jpeg", headers=headers)
     raise NotFound("page image")
 
 

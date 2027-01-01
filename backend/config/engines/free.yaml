@@ -1,0 +1,105 @@
+# OCR libraries and programs that run on the Foliotext server. Nothing here costs money.
+
+rapidocr:
+  name: RapidOCR
+  maker: RapidAI
+  family: neural
+  summary: A fast neural reader for printed text. A good first choice for scans and photos.
+  licence: { kind: open, code: Apache-2.0, models: Apache-2.0, url: "https://github.com/RapidAI/RapidOCR/blob/main/python/MODEL_LICENSES.md" }
+  needs: { memory_mb: 2048, download_mb: 180 }
+  abilities: { positions: word, confidence: true, handwriting: limited, languages: "Chinese, English and other languages in Latin letters" }
+  input: { dpi: 200, longest_side: 4200 }
+  limits: ["Does not find tables.", "Needs another engine for Hindi, Arabic and other scripts except Latin and Chinese."]
+  links: { Source code: "https://github.com/RapidAI/RapidOCR", Documentation: "https://rapidai.github.io/RapidOCRDocs/" }
+  run:
+    library:
+      packages: ["rapidocr==3.10.1", "onnxruntime==1.32.0", "opencv-python-headless>=4.10", "pillow>=11"]
+      # It asks for the desktop build of OpenCV, which needs a display on Linux.
+      leave_out: [opencv-python]
+      version_of: rapidocr
+      # The library shrinks anything above 2000 pixels unless told otherwise.
+      create: { call: rapidocr.RapidOCR, with: { params: { Global.max_side_len: 6000, Global.log_level: critical } } }
+      read: { image: bgr, with: { return_word_box: true }, keep: [boxes, txts, scores, word_results] }
+  answer:
+    join: [boxes, txts, scores, word_results]
+    box: "0"
+    text: "1"
+    confidence: "2"
+    words: { from: "3", text: "0", confidence: "1", box: "2" }
+
+onnxtr:
+  name: OnnxTR
+  maker: Felix Dittrich, with models from Mindee's docTR
+  family: neural
+  summary: The docTR models in a light form. Good on dense printed documents in Latin letters.
+  licence: { kind: undeclared, code: Apache-2.0, url: "https://github.com/felixdittrich92/OnnxTR/blob/main/LICENSE", note: "The code is Apache-2.0. No licence is published for the model files." }
+  needs: { memory_mb: 3072, download_mb: 420 }
+  abilities: { positions: word, confidence: true, handwriting: unknown, languages: "Languages in Latin letters" }
+  input: { dpi: 200, longest_side: 4000 }
+  limits: ["Latin letters only."]
+  links: { Source code: "https://github.com/felixdittrich92/OnnxTR" }
+  run:
+    library:
+      packages: ["onnxtr[cpu-headless]==0.10.0"]
+      version_of: onnxtr
+      create: { call: onnxtr.models.ocr_predictor, with: { det_arch: fast_base, reco_arch: crnn_vgg16_bn } }
+      read: { image: rgb, as_list: true, then: export }
+  answer:
+    from: pages.0.blocks.*.lines.*
+    box: geometry
+    words: { from: words, text: value, confidence: confidence, box: geometry }
+    units: share
+
+easyocr:
+  name: EasyOCR
+  maker: Jaided AI
+  family: neural
+  summary: A neural reader for over 80 languages, including Hindi, Arabic, Thai and Tamil.
+  licence: { kind: undeclared, code: Apache-2.0, url: "https://github.com/JaidedAI/EasyOCR/blob/master/LICENSE", note: "The code is Apache-2.0. No licence is published for the model files." }
+  needs: { memory_mb: 4096, download_mb: 900, runs_code_from_models: true }
+  abilities: { positions: line, confidence: true, handwriting: no, languages: "Over 80, in combinations the library allows" }
+  input: { dpi: 200, longest_side: 2560 }
+  limits: ["Does not read handwriting.", "Opens model files in a way that can run code, so it needs a server with strong isolation."]
+  links: { Source code: "https://github.com/JaidedAI/EasyOCR" }
+  run:
+    library:
+      packages: ["easyocr==1.7.2"]
+      leave_out: [opencv-python]
+      version_of: easyocr
+      create: { call: easyocr.Reader, languages_as: lang_list, with: { gpu: false } }
+      read: { image: rgb, method: readtext }
+  answer: { from: "*", box: "0", text: "1", confidence: "2" }
+
+paddleocr:
+  name: PaddleOCR
+  maker: PaddlePaddle
+  family: neural
+  summary: The full PP-OCRv6 reader, with one model for 50 languages.
+  licence: { kind: open, code: Apache-2.0, models: Apache-2.0, url: "https://github.com/PaddlePaddle/PaddleOCR/blob/main/LICENSE" }
+  needs: { memory_mb: 4096, download_mb: 800 }
+  abilities: { positions: line, confidence: true, handwriting: limited, languages: "50 languages with one model" }
+  input: { dpi: 200, longest_side: 4000 }
+  links: { Source code: "https://github.com/PaddlePaddle/PaddleOCR" }
+  run:
+    library:
+      packages: ["paddleocr==3.8.0", "paddlepaddle==3.3.1"]
+      version_of: paddleocr
+      # Uncurling pages harms flat scans, and turning is done before the engine sees the page.
+      create: { call: paddleocr.PaddleOCR, with: { use_doc_orientation_classify: false, use_doc_unwarping: false, use_textline_orientation: false } }
+      read: { image: bgr, method: predict, first: true, keep: [rec_polys, rec_texts, rec_scores] }
+  answer: { join: [rec_polys, rec_texts, rec_scores], box: "0", text: "1", confidence: "2" }
+
+tesseract:
+  name: Tesseract
+  maker: Tesseract contributors
+  family: classical
+  summary: The long-standing open reader for clean printed pages, in more than 100 languages.
+  licence: { kind: open, code: Apache-2.0, models: Apache-2.0, url: "https://github.com/tesseract-ocr/tesseract/blob/main/LICENSE" }
+  needs: { memory_mb: 1024, program: "The Tesseract program, installed on the computer that runs Foliotext" }
+  abilities: { positions: word, confidence: true, handwriting: no, languages: "More than 100, depending on the language files installed" }
+  input: { dpi: 300, longest_side: 7000, clean_up: true }
+  limits: ["Does not read handwriting.", "Does not find tables.", "Struggles with photos and uneven light."]
+  links: { Source code: "https://github.com/tesseract-ocr/tesseract", Improving quality: "https://tesseract-ocr.github.io/tessdoc/ImproveQuality.html" }
+  run:
+    program: { command: tesseract, usual_places: ["{PROGRAMFILES}/Tesseract-OCR/tesseract.exe"] }
+  answer: { from: lines.*, box: box, text: text, confidence: confidence, words: { from: words, text: text, confidence: confidence, box: box }, units: share }

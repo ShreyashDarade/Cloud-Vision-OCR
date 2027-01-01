@@ -1,0 +1,133 @@
+# OCR services. Each person uses their own account, and the company bills them.
+
+mistral_ocr:
+  name: Mistral OCR
+  maker: Mistral AI
+  summary: A service made only for reading documents. Keeps headings, lists and tables.
+  terms: { url: "https://legal.mistral.ai/terms/commercial-terms-of-service" }
+  abilities: { positions: none, confidence: true, handwriting: yes, tables: true, languages: "Many. See Mistral's documentation." }
+  input: { dpi: 200, longest_side: 4000, most_bytes: 12000000 }
+  data: { kept: "Up to 30 days.", training: "Depends on your plan. Check it in your Mistral account." }
+  price: "$4 per 1,000 pages"
+  links: { API keys: "https://console.mistral.ai/api-keys", Documentation: "https://docs.mistral.ai/api/endpoint/ocr" }
+  credentials: [{ name: api_key, label: API key }]
+  run:
+    web:
+      address: https://api.mistral.ai/v1
+      headers: { Authorization: "Bearer {api_key}" }
+      check: { path: /models }
+      request:
+        method: POST
+        path: /ocr
+        body: { model: mistral-ocr-4-1, document: { type: image_url, image_url: "data:{media_type};base64,{image}" }, confidence_scores_granularity: page }
+  answer: { whole_text: pages.*.markdown, is_markdown: true, page_confidence: pages.0.confidence_scores.average_page_confidence_score }
+
+google_vision:
+  name: Google Cloud Vision
+  maker: Google
+  summary: Google's OCR for print and handwriting, with the position of every word.
+  terms: { url: "https://cloud.google.com/terms" }
+  abilities: { positions: word, confidence: true, handwriting: yes, languages: "Over 60" }
+  input: { dpi: 300, most_pixels: 75000000, most_bytes: 7000000 }
+  data: { kept: "Not kept after the answer.", training: "Not used for training." }
+  price: "First 1,000 pages a month free, then $1.50 per 1,000"
+  links: { Set up: "https://cloud.google.com/vision/docs/setup", Prices: "https://cloud.google.com/vision/pricing" }
+  credentials: [{ name: service_account, label: Service account key, kind: json, help: "The JSON file from Google Cloud. Newer organisations block these keys until an administrator allows them." }]
+  run:
+    web:
+      sign_in: google_service_account
+      address: https://vision.googleapis.com/v1
+      headers: { Authorization: "Bearer {token}" }
+      request:
+        method: POST
+        path: /images:annotate
+        body: { requests: [{ image: { content: "{image}" }, features: [{ type: DOCUMENT_TEXT_DETECTION }], imageContext: { languageHints: "{languages}" } }] }
+  answer:
+    problem: responses.0.error.message
+    whole_text: responses.0.fullTextAnnotation.text
+    from: responses.0.fullTextAnnotation.pages.*.blocks.*.paragraphs.*
+    box: boundingBox
+    confidence: confidence
+    words: { from: words, letters: symbols.*.text, confidence: confidence, box: boundingBox }
+
+azure_document:
+  name: Azure Document Intelligence
+  maker: Microsoft
+  summary: Microsoft's document reader, with positions and confidence for every word.
+  terms: { url: "https://www.microsoft.com/licensing/terms/" }
+  abilities: { positions: word, confidence: true, handwriting: yes, tables: true, languages: "Over 100 for print" }
+  input: { dpi: 300, longest_side: 10000, most_bytes: 45000000 }
+  data: { kept: "Up to 24 hours.", training: "Not used for training." }
+  price: "$1.50 per 1,000 pages for reading, $10 with layout and tables"
+  links: { Set up: "https://learn.microsoft.com/azure/ai-services/document-intelligence/" }
+  credentials:
+    - { name: resource, label: Resource name, secret: false, pattern: "^[a-z0-9][a-z0-9-]{1,62}$", help: "The first part of the address, before .cognitiveservices.azure.com." }
+    - { name: api_key, label: Key }
+  run:
+    web:
+      address: "https://{resource}.cognitiveservices.azure.com/documentintelligence"
+      headers: { Ocp-Apim-Subscription-Key: "{api_key}" }
+      check: { path: "/info?api-version=2024-11-30" }
+      request: { method: POST, path: "/documentModels/prebuilt-layout:analyze?api-version=2024-11-30&stringIndexType=unicodeCodePoint", body: { base64Source: "{image}" } }
+      wait_for: { header: Operation-Location, state: status, done: [succeeded], failed: [failed] }
+  answer:
+    problem: error.message
+    whole_text: analyzeResult.content
+    from: analyzeResult.pages.0.lines.*
+    text: content
+    box: polygon
+    loose_words: { from: analyzeResult.pages.0.words.*, text: content, confidence: confidence, box: polygon }
+    tables: { from: analyzeResult.tables.*, rows: rowCount, columns: columnCount, cells: cells.*, row: rowIndex, column: columnIndex, text: content }
+
+textract:
+  name: Amazon Textract
+  maker: Amazon Web Services
+  summary: Amazon's reader for print and English handwriting, with positions and confidence.
+  terms: { url: "https://aws.amazon.com/service-terms/", note: "Amazon may use your pages to improve its services unless your organisation opts out in AWS Organizations." }
+  abilities: { positions: word, confidence: true, handwriting: limited, tables: true, languages: "Languages in Latin letters. Handwriting in English only." }
+  input: { dpi: 300, longest_side: 10000, most_bytes: 7000000 }
+  data: { kept: "Amazon may keep pages to improve its services unless you opt out.", training: "Yes, unless you opt out." }
+  price: "$1.50 per 1,000 pages for reading, $15 with tables"
+  links: { Opt out of training: "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_ai-opt-out.html", Prices: "https://aws.amazon.com/textract/pricing/" }
+  credentials:
+    - { name: region, label: Region, secret: false, choices: [us-east-1, us-east-2, us-west-1, us-west-2, ca-central-1, eu-central-1, eu-west-1, eu-west-2, eu-west-3, ap-south-1, ap-southeast-1, ap-southeast-2, ap-northeast-1, ap-northeast-2] }
+    - { name: access_key_id, label: Access key ID }
+    - { name: secret_access_key, label: Secret access key, help: "Use a key that can only call Textract." }
+  run:
+    web:
+      sign_in: amazon
+      service: textract
+      address: "https://textract.{region}.amazonaws.com"
+      headers: { Content-Type: application/x-amz-json-1.1, X-Amz-Target: Textract.AnalyzeDocument }
+      request: { method: POST, path: /, body: { Document: { Bytes: "{image}" }, FeatureTypes: [TABLES, LAYOUT] } }
+  answer:
+    from: Blocks.*
+    where: { BlockType: LINE }
+    text: Text
+    confidence: Confidence
+    confidence_out_of: 100
+    box: Geometry.BoundingBox
+    units: share
+    loose_words: { from: Blocks.*, where: { BlockType: WORD }, text: Text, confidence: Confidence, box: Geometry.BoundingBox }
+
+ocr_space:
+  name: OCR.space
+  maker: a9t9 software
+  summary: A simple, low-cost OCR service with a free plan.
+  terms: { url: "https://ocr.space/privacypolicy" }
+  abilities: { positions: word, confidence: false, handwriting: limited, languages: "Over 20" }
+  input: { dpi: 200, longest_side: 4000, most_bytes: 1000000 }
+  data: { kept: "See the company's privacy policy.", training: "Not stated in the pages we read." }
+  links: { API key: "https://ocr.space/ocrapi/freekey" }
+  credentials: [{ name: api_key, label: API key }]
+  run:
+    web:
+      address: https://api.ocr.space
+      headers: { apikey: "{api_key}" }
+      request: { method: POST, path: /parse/image, form: { base64Image: "data:{media_type};base64,{image}", isOverlayRequired: "true", scale: "true", OCREngine: "2" } }
+  answer:
+    problem: ErrorMessage.0
+    whole_text: ParsedResults.0.ParsedText
+    from: ParsedResults.0.TextOverlay.Lines.*
+    text: LineText
+    words: { from: Words, text: WordText, box: { left: Left, top: Top, width: Width, height: Height } }

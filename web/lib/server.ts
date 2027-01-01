@@ -3,7 +3,7 @@ import type { components } from "./api-types";
 
 const API = `${process.env.FOLIOTEXT_API_ADDRESS ?? "http://127.0.0.1:8000"}/api/v1`;
 
-export type Engine = components["schemas"]["EngineDescriptor"];
+export type Engine = components["schemas"]["EngineView"];
 export type EngineWithEvidence = components["schemas"]["EngineWithEvidence"];
 export type Instance = components["schemas"]["InstanceView"];
 

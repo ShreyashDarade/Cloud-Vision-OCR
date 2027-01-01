@@ -1,7 +1,5 @@
 """Fetches a file from a link a person gave, without letting the link reach our own network."""
 
-import ipaddress
-import socket
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import unquote, urljoin, urlsplit
@@ -10,6 +8,7 @@ import httpcore
 import httpx
 
 from app.core.exceptions import AppError, Invalid
+from app.core.safe_network import CheckedNetwork
 
 MOST_REDIRECTS = 3
 SECONDS = 30
@@ -19,38 +18,6 @@ SECONDS = 30
 class Fetched:
     file_name: str
     size: int
-
-
-def is_public(address: str) -> bool:
-    found = ipaddress.ip_address(address)
-    if isinstance(found, ipaddress.IPv6Address):
-        # An IPv4 address can hide inside an IPv6 one.
-        inner = found.ipv4_mapped or found.sixtofour or (found.teredo or (None, None))[1]
-        if inner is not None:
-            return is_public(str(inner))
-        if found in ipaddress.ip_network("64:ff9b::/96"):
-            return is_public(str(ipaddress.IPv4Address(int(found) & 0xFFFFFFFF)))
-    return found.is_global and not found.is_multicast
-
-
-class _CheckedNetwork(httpcore.NetworkBackend):
-    """Resolves a name once, checks every answer, and connects to the address it checked."""
-
-    def __init__(self) -> None:
-        self._inner = httpcore.SyncBackend()
-
-    def connect_tcp(self, host: str, port: int, **options: object) -> httpcore.NetworkStream:  # type: ignore[override]
-        try:
-            answers = {
-                info[4][0] for info in socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
-            }
-        except OSError:
-            raise httpcore.ConnectError("name not found") from None
-        if not answers or not all(is_public(str(answer)) for answer in answers):
-            raise Invalid("link_not_public", "This link does not lead to a public website.")
-        return self._inner.connect_tcp(
-            str(sorted(answers, key=lambda a: ":" in str(a))[0]), port, **options
-        )  # type: ignore[arg-type]
 
 
 def check_link(link: str) -> str:
@@ -65,7 +32,7 @@ def check_link(link: str) -> str:
 def fetch(link: str, target: Path, most_bytes: int) -> Fetched:
     transport = httpx.HTTPTransport(trust_env=False)
     transport._pool = httpcore.ConnectionPool(
-        ssl_context=httpx.create_ssl_context(), network_backend=_CheckedNetwork()
+        ssl_context=httpx.create_ssl_context(), network_backend=CheckedNetwork()
     )
     try:
         with httpx.Client(transport=transport, timeout=SECONDS, follow_redirects=False) as client:

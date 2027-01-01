@@ -1,0 +1,9 @@
+.options { display: grid; gap: 14px; }
+.options label { display: grid; gap: 6px; font-size: 14px; }
+.options label > span { font-weight: 500; }
+.options small { color: var(--p-muted); font-size: 13px; }
+.options summary { min-height: 40px; display: flex; align-items: center; font-weight: 500; cursor: pointer; }
+.options summary::before { content: "+"; width: 20px; font-size: 18px; }
+.options details[open] summary::before { content: "–"; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; padding-top: 6px; }
+.note { padding: 12px 14px; border-radius: 8px; background: var(--p-soft); font-size: 14px; }

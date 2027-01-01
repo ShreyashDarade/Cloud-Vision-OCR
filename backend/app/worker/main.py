@@ -16,6 +16,7 @@ from app.core.storage import get_storage
 from app.core.work_folder import remove_abandoned_folders
 from app.modules.accounts import repository as accounts
 from app.modules.accounts.emails import send_account_mail
+from app.modules.connections import service as connections
 from app.modules.documents import service as documents
 from app.modules.engines.service import give_up_installing, install_engine, repair_installs
 from app.modules.recognition.reader import (
@@ -55,12 +56,16 @@ HANDLERS: dict[str, Callable[[dict[str, Any]], None]] = {
     "fetch_link": documents.fetch_link,
     "inspect_document": inspect_document,
     "read_document": read_document,
+    "read_with_provider": read_document,
+    "check_connection": connections.check_connection,
 }
 # Called when a job has used all its attempts, so nothing stays "in progress" for ever.
 ON_FAILURE: dict[str, Callable[[dict[str, Any]], None]] = {
     "install_engine": give_up_installing,
     "inspect_document": give_up_inspecting,
     "read_document": give_up_reading,
+    "read_with_provider": give_up_reading,
+    "check_connection": connections.give_up_checking,
 }
 
 
@@ -98,7 +103,12 @@ def _again(job: jobs.Job, reason: str, delay: float | None) -> None:
         ON_FAILURE[job.kind](job.payload)
 
 
-def run_worker(stop: threading.Event | None = None) -> None:
+# Jobs that need somebody's key. Only the caller process takes them.
+PROVIDER_JOBS = {"read_with_provider", "check_connection"}
+
+
+def run_worker(stop: threading.Event | None = None, *, providers: bool = False) -> None:
+    kinds = [kind for kind in HANDLERS if (kind in PROVIDER_JOBS) == providers]
     settings = get_settings()
     set_up_logging(settings.log_level, settings.log_format)
     stop = stop or threading.Event()
@@ -107,17 +117,17 @@ def run_worker(stop: threading.Event | None = None) -> None:
             signal.signal(getattr(signal, name), lambda *_: stop.set())
     slots = threading.Semaphore(settings.worker_parallel_documents)
     next_tidy = now()
-    log.info("worker_started", parallel=settings.worker_parallel_documents)
+    log.info("worker_started", providers=providers, parallel=settings.worker_parallel_documents)
     with ThreadPoolExecutor(settings.worker_parallel_documents) as pool:
         while not stop.is_set():
             slots.acquire()
             job = None
             try:
-                if now() >= next_tidy:
+                if not providers and now() >= next_tidy:
                     tidy_up()
                     next_tidy = now() + timedelta(hours=1)
                 with transaction() as session:
-                    job = jobs.claim(session, list(HANDLERS))
+                    job = jobs.claim(session, kinds)
             except Exception as error:
                 log.warning("queue_unavailable", reason=type(error).__name__)
                 stop.wait(5)

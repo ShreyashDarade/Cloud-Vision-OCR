@@ -6,8 +6,16 @@ from pydantic import BaseModel, Field
 from app.api.dependencies import Confirmed, SignedIn
 from app.core.database import transaction
 from app.modules.engines import service
-from app.modules.engines.contract import EngineDescriptor
 from app.modules.engines.registry import Evidence, evidence_for, offered
+from app.modules.engines.settings import (
+    Abilities,
+    CredentialField,
+    DataHandling,
+    EngineSettings,
+    Licence,
+    Needs,
+    Terms,
+)
 
 router = APIRouter(prefix="/engines", tags=["Engines"])
 
@@ -25,15 +33,44 @@ class EnableEngine(BaseModel):
     licence_version: str = Field(max_length=80)
 
 
+class EngineView(BaseModel):
+    """What people see. How an engine is called stays on the server."""
+
+    id: str
+    name: str
+    maker: str
+    summary: str
+    group: Literal["free", "paid", "own"]
+    family: str
+    licence: Licence | None
+    terms: Terms | None
+    agreement: str
+    needs: Needs
+    abilities: Abilities
+    data: DataHandling
+    price: str | None
+    limits: list[str]
+    links: dict[str, str]
+    needs_connection: bool
+    needs_model: bool
+    model_label: str
+    suggested_models: list[str]
+    credentials: list[CredentialField]
+
+
+def view(engine: EngineSettings) -> EngineView:
+    return EngineView.model_validate(engine, from_attributes=True)
+
+
 class EngineWithEvidence(BaseModel):
-    engine: EngineDescriptor
+    engine: EngineView
     evidence: Evidence
 
 
 @router.get("")
-def list_engines() -> list[EngineDescriptor]:
+def list_engines() -> list[EngineView]:
     """Engines that have passed a real run. Anyone can read this, signed in or not."""
-    return offered()
+    return [view(engine) for engine in offered()]
 
 
 @router.get("/mine")
@@ -44,7 +81,7 @@ def my_engines(who: Confirmed) -> list[EngineStatus]:
     found = []
     for engine in offered():
         install = installs.get(engine.id)
-        status = "not_connected" if engine.runs_on != "instance" else "not_enabled"
+        status = "not_connected" if engine.needs_connection else "not_enabled"
         if engine.id in mine and install:
             status = install.status if install.status != "removing" else "not_enabled"
         shown = install if engine.id in mine else None
@@ -66,7 +103,7 @@ def get_engine(engine_id: str) -> EngineWithEvidence:
     engine = service.find(engine_id)
     evidence = evidence_for(engine_id)
     assert evidence  # noqa: S101
-    return EngineWithEvidence(engine=engine, evidence=evidence)
+    return EngineWithEvidence(engine=view(engine), evidence=evidence)
 
 
 @router.post("/{engine_id}/install", status_code=202)

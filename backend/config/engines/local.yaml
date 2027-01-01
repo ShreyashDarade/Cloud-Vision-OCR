@@ -1,0 +1,74 @@
+# Model servers people run themselves. The address is theirs, so it is checked like a stranger's:
+# on a public Foliotext it must be a public https address.
+
+_shared:
+  chat: &chat
+    headers: { Authorization: "Bearer {api_key}" }
+    check: { path: /models }
+    models: { path: /models, from: data.*, id: id }
+    request:
+      method: POST
+      path: /chat/completions
+      body:
+        model: "{model}"
+        messages: [{ role: user, content: [{ type: text, text: "{instruction}" }, { type: image_url, image_url: { url: "data:{media_type};base64,{image}" } }] }]
+  answer: &answer { whole_text: choices.0.message.content, stopped: choices.0.finish_reason, finished_when: [stop], usage: { input_tokens: usage.prompt_tokens, output_tokens: usage.completion_tokens } }
+  sees: &sees { positions: none, confidence: false, handwriting: unknown, tables: true, languages: "Depends on the model." }
+  size: &size { dpi: 170, longest_side: 1600, most_bytes: 9000000 }
+  data: &data { kept: "On your own server.", training: "Never." }
+  key: &key { name: api_key, label: API key, required: false, help: "Only if you set one on your server." }
+
+ollama:
+  name: Ollama
+  maker: Ollama
+  summary: Vision models on your own computer, such as Qwen, Gemma, GLM-OCR, DeepSeek-OCR and Granite-Docling.
+  own_server: true
+  terms: { url: "https://ollama.com/terms", note: "Each model has its own licence, shown on its page at ollama.com." }
+  abilities: *sees
+  input: *size
+  data: *data
+  seconds: 600
+  links: { Download: "https://ollama.com/download", Vision models: "https://ollama.com/search?c=vision" }
+  credentials: [{ name: address, label: Address, secret: false, placeholder: "http://127.0.0.1:11434" }]
+  run:
+    web:
+      address: "{address}"
+      headers: {}
+      check: { path: /api/tags }
+      # Models named ":cloud" leave the computer, so they are not listed here.
+      models: { path: /api/tags, from: models.*, id: name, name_excludes: [":cloud", "-cloud"] }
+      request:
+        method: POST
+        path: /api/chat
+        body: { model: "{model}", stream: false, options: { temperature: 0 }, messages: [{ role: user, content: "{instruction}", images: ["{image}"] }] }
+  answer: { whole_text: message.content, stopped: done_reason, finished_when: [stop], usage: { input_tokens: prompt_eval_count, output_tokens: eval_count } }
+
+lm_studio:
+  name: LM Studio
+  maker: Element Labs
+  summary: Vision models on your own computer, run with the LM Studio app.
+  own_server: true
+  terms: { url: "https://lmstudio.ai/app-terms", note: "LM Studio's terms allow your own use, not running it as a service for others." }
+  abilities: *sees
+  input: *size
+  data: *data
+  seconds: 600
+  links: { Download: "https://lmstudio.ai/" }
+  credentials: [{ name: address, label: Address, secret: false, placeholder: "http://127.0.0.1:1234/v1" }, *key]
+  run: { web: { <<: *chat, address: "{address}" } }
+  answer: *answer
+
+own_server:
+  name: Your own model server
+  maker: vLLM, SGLang, llama.cpp and others
+  summary: Any server that speaks the common chat format, such as vLLM, SGLang, llama.cpp or a Hugging Face endpoint.
+  own_server: true
+  terms: { url: "https://docs.vllm.ai/", note: "Each model has its own licence. Check it before you use one." }
+  abilities: *sees
+  input: *size
+  data: *data
+  seconds: 600
+  links: { vLLM: "https://docs.vllm.ai/", SGLang: "https://docs.sglang.ai/", llama.cpp: "https://github.com/ggml-org/llama.cpp" }
+  credentials: [{ name: address, label: Address, secret: false, placeholder: "https://models.example.com/v1" }, *key]
+  run: { web: { <<: *chat, address: "{address}" } }
+  answer: *answer

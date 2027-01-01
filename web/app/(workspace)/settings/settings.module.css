@@ -1,0 +1,6 @@
+.form { display: grid; gap: 16px; max-width: 460px; }
+.form + .form { margin-top: 16px; padding-top: 24px; border-top: 1px solid var(--p-line); }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 62px; padding: 8px 10px 8px 18px; }
+.row div { display: grid; gap: 2px; min-width: 0; }
+.row strong { font-weight: 500; }
+.row span { color: var(--p-muted); font-size: 14px; overflow-wrap: anywhere; }

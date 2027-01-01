@@ -1,4 +1,4 @@
-"""Every engine Foliotext knows, and the proof that each one has really worked."""
+"""Which engines may be offered: only those with the record of a real run."""
 
 import json
 from functools import lru_cache
@@ -7,12 +7,9 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from app.modules.engines.catalogue.rapidocr import RAPIDOCR
-from app.modules.engines.catalogue.tesseract import TESSERACT
-from app.modules.engines.contract import EngineDescriptor
+from app.modules.engines.settings import EngineSettings, all_engines
 
 EVIDENCE_FOLDER = Path(__file__).parent / "evidence"
-ENGINES: dict[str, EngineDescriptor] = {engine.id: engine for engine in (RAPIDOCR, TESSERACT)}
 
 
 class Evidence(BaseModel):
@@ -32,10 +29,10 @@ class Evidence(BaseModel):
 @lru_cache
 def evidence_for(engine_id: str) -> Evidence | None:
     path = EVIDENCE_FOLDER / f"{engine_id}.json"
-    if engine_id not in ENGINES or not path.exists():
+    if engine_id not in all_engines() or not path.exists():
         return None
     return Evidence.model_validate(json.loads(path.read_text(encoding="utf-8")))
 
 
-def offered() -> list[EngineDescriptor]:
-    return [engine for engine in ENGINES.values() if evidence_for(engine.id)]
+def offered() -> list[EngineSettings]:
+    return [engine for engine in all_engines().values() if evidence_for(engine.id)]

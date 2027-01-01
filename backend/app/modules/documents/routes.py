@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.api.dependencies import Confirmed
 from app.core.database import transaction
 from app.core.exceptions import Invalid, NotFound
-from app.core.storage import get_storage
+from app.core.storage import get_storage, in_pieces
 from app.modules.documents import repository, service
 from app.modules.documents.models import Document
 from app.modules.documents.schemas import (
@@ -135,8 +135,9 @@ def download_original(document_id: uuid.UUID, who: Confirmed) -> StreamingRespon
         file = get_storage().open(f"{row.folder}/original")
     except FileNotFoundError:
         raise NotFound("file") from None
+    headers = attachment(row.file_name) | {"Content-Length": str(row.size_bytes)}
     return StreamingResponse(
-        file, media_type="application/octet-stream", headers=attachment(row.file_name)
+        in_pieces(file), media_type="application/octet-stream", headers=headers
     )
 
 

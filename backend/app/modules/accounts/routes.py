@@ -174,6 +174,22 @@ def _invitation(row: Invitation) -> dict[str, object]:
     }
 
 
+@account.get("/members")
+def list_members(who: SignedIn) -> list[schemas.MemberView]:
+    return [
+        schemas.MemberView(id=row.id, name=row.name, email=row.email, role=row.role)
+        for row in service.list_members(who.user)
+    ]
+
+
+@account.delete("/members/{member_id}", status_code=204)
+def remove_member(
+    member_id: uuid.UUID, form: schemas.ConfirmWithPassword, who: SignedIn
+) -> None:
+    """Deletes the person's account with everything in it."""
+    service.remove_member(who.user, member_id, form.current_password)
+
+
 @account.get("/invitations")
 def list_invitations(who: SignedIn) -> list[schemas.InvitationView]:
     return [

@@ -103,6 +103,13 @@ class SessionView(BaseModel):
     current: bool
 
 
+class MemberView(BaseModel):
+    id: uuid.UUID
+    name: str
+    email: str
+    role: str
+
+
 class NewInvitation(BaseModel):
     email: Email | None = None
 

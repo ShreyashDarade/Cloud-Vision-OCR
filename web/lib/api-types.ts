@@ -373,6 +373,62 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Connections */
+        get: operations["list_connections_api_v1_connections_get"];
+        put?: never;
+        /**
+         * Create Connection
+         * @description The credentials are sealed at once. No answer ever contains them again.
+         */
+        post: operations["create_connection_api_v1_connections_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/connections/{connection_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Connection */
+        delete: operations["remove_connection_api_v1_connections__connection_id__delete"];
+        options?: never;
+        head?: never;
+        /** Change Connection */
+        patch: operations["change_connection_api_v1_connections__connection_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/connections/{connection_id}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check Connection */
+        post: operations["check_connection_api_v1_connections__connection_id__check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/documents": {
         parameters: {
             query?: never;
@@ -702,6 +758,13 @@ export interface components {
             /** Y1 */
             y1: number;
         };
+        /** ChangeConnection */
+        ChangeConnection: {
+            /** Label */
+            label?: string | null;
+            /** Monthly Page Cap */
+            monthly_page_cap?: number | null;
+        };
         /** ChangeEmail */
         ChangeEmail: {
             /** Current Password */
@@ -735,6 +798,37 @@ export interface components {
         ConfirmWithPassword: {
             /** Current Password */
             current_password: string;
+        };
+        /** ConnectionView */
+        ConnectionView: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Engine Id */
+            engine_id: string;
+            /** Engine Name */
+            engine_name: string;
+            /** Label */
+            label: string;
+            /** Last Four */
+            last_four: string;
+            /** Status */
+            status: string;
+            /** Status Reason */
+            status_reason: string | null;
+            /** Checked At */
+            checked_at: string | null;
+            /** Monthly Page Cap */
+            monthly_page_cap: number | null;
+            /** Models */
+            models: components["schemas"]["ModelView"][];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /** CreatedInvitation */
         CreatedInvitation: {
@@ -783,12 +877,39 @@ export interface components {
             /** Key */
             key: string;
         };
+        /** CredentialField */
+        CredentialField: {
+            /** Name */
+            name: string;
+            /** Label */
+            label: string;
+            /**
+             * Secret
+             * @default true
+             */
+            secret: boolean;
+            /**
+             * Required
+             * @default true
+             */
+            required: boolean;
+            /**
+             * Kind
+             * @default text
+             * @enum {string}
+             */
+            kind: "text" | "json";
+            /** Help */
+            help?: string | null;
+            /** Placeholder */
+            placeholder?: string | null;
+            /** Pattern */
+            pattern?: string | null;
+            /** Choices */
+            choices?: string[] | null;
+        };
         /** DataHandling */
         DataHandling: {
-            /** Leaves Instance */
-            leaves_instance: boolean;
-            /** Where */
-            where: string;
             /** Kept */
             kept: string;
             /** Training */
@@ -885,43 +1006,6 @@ export interface components {
             /** Licence Version */
             licence_version: string;
         };
-        /** EngineDescriptor */
-        EngineDescriptor: {
-            /** Id */
-            id: string;
-            /** Name */
-            name: string;
-            /** Maker */
-            maker: string;
-            /**
-             * Family
-             * @enum {string}
-             */
-            family: "classical" | "neural" | "vision_model" | "cloud_ocr" | "framework";
-            /**
-             * Runs On
-             * @enum {string}
-             */
-            runs_on: "instance" | "provider" | "connector";
-            /**
-             * Paid
-             * @default false
-             */
-            paid: boolean;
-            /** Summary */
-            summary: string;
-            licence: components["schemas"]["Licence"];
-            needs?: components["schemas"]["Needs"];
-            abilities: components["schemas"]["Abilities"];
-            input?: components["schemas"]["InputRules"];
-            /** Provider */
-            provider?: string | null;
-            data_handling: components["schemas"]["DataHandling"];
-            /** Links */
-            links: components["schemas"]["Link"][];
-            /** Limits */
-            limits?: string[];
-        };
         /** EngineStatus */
         EngineStatus: {
             /** Id */
@@ -940,9 +1024,55 @@ export interface components {
             /** Problem Message */
             problem_message?: string | null;
         };
+        /**
+         * EngineView
+         * @description What people see. How an engine is called stays on the server.
+         */
+        EngineView: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Maker */
+            maker: string;
+            /** Summary */
+            summary: string;
+            /**
+             * Group
+             * @enum {string}
+             */
+            group: "free" | "paid" | "own";
+            /** Family */
+            family: string;
+            licence: components["schemas"]["Licence"] | null;
+            terms: components["schemas"]["Terms"] | null;
+            /** Agreement */
+            agreement: string;
+            needs: components["schemas"]["Needs"];
+            abilities: components["schemas"]["Abilities"];
+            data: components["schemas"]["DataHandling"];
+            /** Price */
+            price: string | null;
+            /** Limits */
+            limits: string[];
+            /** Links */
+            links: {
+                [key: string]: string;
+            };
+            /** Needs Connection */
+            needs_connection: boolean;
+            /** Needs Model */
+            needs_model: boolean;
+            /** Model Label */
+            model_label: string;
+            /** Suggested Models */
+            suggested_models: string[];
+            /** Credentials */
+            credentials: components["schemas"]["CredentialField"][];
+        };
         /** EngineWithEvidence */
         EngineWithEvidence: {
-            engine: components["schemas"]["EngineDescriptor"];
+            engine: components["schemas"]["EngineView"];
             evidence: components["schemas"]["Evidence"];
         };
         /**
@@ -983,28 +1113,6 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
-        };
-        /**
-         * InputRules
-         * @description How a page should be prepared for this engine.
-         */
-        InputRules: {
-            /**
-             * Dpi
-             * @default 300
-             */
-            dpi: number;
-            /** Longest Side */
-            longest_side?: number | null;
-            /** Most Pixels */
-            most_pixels?: number | null;
-            /** Most Bytes */
-            most_bytes?: number | null;
-            /**
-             * Clean Up
-             * @default false
-             */
-            clean_up: boolean;
         };
         /** InstanceView */
         InstanceView: {
@@ -1082,17 +1190,15 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "open" | "attribution" | "non_commercial" | "restricted" | "undeclared" | "service";
+            kind: "open" | "attribution" | "non_commercial" | "restricted" | "undeclared";
             /** Code */
             code: string;
             /** Models */
             models?: string | null;
-            /** Version */
-            version: string;
-            /** Note */
-            note?: string | null;
             /** Url */
             url: string;
+            /** Note */
+            note?: string | null;
         };
         /** Line */
         Line: {
@@ -1104,35 +1210,44 @@ export interface components {
             /** Words */
             words?: components["schemas"]["Word"][];
         };
-        /** Link */
-        Link: {
-            /** Title */
-            title: string;
-            /** Url */
-            url: string;
-            /** Checked On */
-            checked_on: string;
+        /** ModelView */
+        ModelView: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
         };
         /** Needs */
         Needs: {
             /** Memory Mb */
             memory_mb?: number | null;
-            /**
-             * Graphics Card
-             * @default false
-             */
-            graphics_card: boolean;
-            /** Systems */
-            systems?: ("windows" | "linux" | "mac")[];
             /** Download Mb */
             download_mb?: number | null;
             /** Program */
             program?: string | null;
             /**
+             * Graphics Card
+             * @default false
+             */
+            graphics_card: boolean;
+            /**
              * Runs Code From Models
              * @default false
              */
             runs_code_from_models: boolean;
+        };
+        /** NewConnection */
+        NewConnection: {
+            /** Engine Id */
+            engine_id: string;
+            /** Label */
+            label: string;
+            /** Credentials */
+            credentials: {
+                [key: string]: string;
+            };
+            /** Current Password */
+            current_password: string;
         };
         /** NewInvitation */
         NewInvitation: {
@@ -1382,6 +1497,13 @@ export interface components {
             box?: components["schemas"]["Box"] | null;
             /** Rows */
             rows: string[][];
+        };
+        /** Terms */
+        Terms: {
+            /** Url */
+            url: string;
+            /** Note */
+            note?: string | null;
         };
         /** TokenOnly */
         TokenOnly: {
@@ -2047,7 +2169,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["EngineDescriptor"][];
+                    "application/json": components["schemas"]["EngineView"][];
                 };
             };
         };
@@ -2155,6 +2277,154 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_connections_api_v1_connections_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionView"][];
+                };
+            };
+        };
+    };
+    create_connection_api_v1_connections_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewConnection"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_connection_api_v1_connections__connection_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_connection_api_v1_connections__connection_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeConnection"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_connection_api_v1_connections__connection_id__check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
             };
             /** @description Validation Error */
             422: {

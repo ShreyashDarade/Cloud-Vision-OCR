@@ -1,0 +1,29 @@
+.area { min-height: 70vh; border-radius: 16px; }
+.area[data-dragging] { outline: 3px dashed var(--p-action); outline-offset: 10px; }
+.search { display: block; margin-bottom: 16px; }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 4px 8px 4px 0; }
+.row a { display: grid; gap: 3px; padding: 12px 0 12px 18px; text-decoration: none; min-width: 0; }
+.row:hover { background: #faf8f5; }
+.row strong, .hit strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.row a > span { color: var(--p-muted); font-size: 14px; }
+.row em { color: var(--problem); font-size: 14px; font-style: normal; }
+.row a > div { max-width: 320px; margin-top: 6px; }
+.hit { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; padding: 14px 18px; text-decoration: none; }
+.hit:hover { background: #faf8f5; }
+.hit span { color: var(--p-muted); font-size: 14px; }
+.hit p { grid-column: 1 / -1; color: var(--p-muted); }
+.hit mark { background: #ffd9ad; color: var(--p-ink); border-radius: 3px; }
+.none { padding: 24px 18px; color: var(--p-muted); }
+.more { margin-top: 16px !important; text-align: center; }
+.drop { display: grid; gap: 6px; justify-items: center; padding: 26px; border: 2px dashed #b9afa5; border-radius: 12px; background: #faf8f5; color: var(--p-ink); font: 400 15px/1.4 var(--font-text); cursor: pointer; }
+.drop:hover { border-color: var(--p-action); }
+.drop b { font-weight: 500; }
+.drop span { color: var(--p-muted); font-size: 14px; }
+.files { display: grid; gap: 2px; max-height: 190px; margin: 0; padding: 0; overflow: auto; list-style: none; }
+.files li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 10px; }
+.files span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.files small { color: var(--p-muted); }
+.files li[data-bad] small { color: var(--problem); font-weight: 500; }
+.link { display: grid; gap: 6px; font-size: 14px; }
+.link span { font-weight: 500; }
+@media (max-width: 639px) { .row { grid-template-columns: minmax(0, 1fr) auto; } .row > button { grid-column: 2; min-height: 44px; } .row > span { align-self: end; } }

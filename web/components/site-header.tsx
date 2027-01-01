@@ -26,7 +26,7 @@ export async function SiteHeader() {
                   {engines.slice(0, 4).map((engine) => (
                     <a key={engine.id} href={`/engines/${engine.id}`}>
                       {engine.name}
-                      <span>{engine.paid ? "Uses your own account" : "Free, runs on this server"}</span>
+                      <span>{engine.group === "free" ? "Free, runs on this server" : engine.group === "own" ? "On your own computer" : "Uses your own account"}</span>
                     </a>
                   ))}
                 </div>

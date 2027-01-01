@@ -1,0 +1,17 @@
+.groups { display: grid; gap: 40px; max-width: 980px; }
+.engine { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 24px; padding: 20px; }
+.engine h3 { margin: 0 0 4px; font: 500 17px/1.3 var(--font-text); }
+.engine ul { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 10px 0 0; padding: 0; list-style: none; color: var(--p-muted); font-size: 14px; }
+.side { display: flex; align-items: center; align-self: start; justify-content: flex-end; gap: 4px; }
+.step { margin-top: 10px !important; color: #7c3503; font-size: 14px; }
+.bad { color: var(--problem); font-size: 14px; }
+.connection { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; gap: 12px; padding: 8px 8px 8px 14px; border-radius: 10px; background: var(--p-bg); }
+.connection strong { font-weight: 500; }
+.connection > span:nth-child(2) { color: var(--p-muted); font-size: 14px; }
+.connection p { grid-column: 1 / -1; }
+.licence { display: grid; gap: 10px; margin: 14px 0 22px; line-height: 1.55; }
+.note { padding: 11px 13px; border-radius: 8px; background: var(--p-bg); font-size: 14px; }
+.field { display: grid; gap: 6px; font-size: 14px; }
+.field span { font-weight: 500; }
+.field small { color: var(--p-muted); font-size: 14px; }
+@media (max-width: 639px) { .engine { grid-template-columns: 1fr; } .side { justify-content: flex-start; max-width: none; } .connection { grid-template-columns: 1fr auto; } }

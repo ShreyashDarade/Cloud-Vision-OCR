@@ -44,6 +44,10 @@ def count_other_users(session: Session, user_id: uuid.UUID) -> int:
     return session.scalar(select(func.count()).where(User.id != user_id)) or 0
 
 
+def users(session: Session) -> list[User]:
+    return list(session.scalars(select(User).order_by(User.created_at)))
+
+
 def delete_user(session: Session, user_id: uuid.UUID) -> None:
     session.execute(delete(User).where(User.id == user_id))
 

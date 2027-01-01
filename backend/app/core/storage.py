@@ -4,6 +4,7 @@ import io
 import os
 import shutil
 import tempfile
+from collections.abc import Iterator
 from functools import lru_cache
 from pathlib import Path
 from typing import BinaryIO, Protocol
@@ -71,6 +72,13 @@ class FolderStorage:
             shutil.rmtree(path)
         else:
             path.unlink(missing_ok=True)
+
+
+def in_pieces(file: BinaryIO, size: int = 256 * 1024) -> Iterator[bytes]:
+    """Going through a file directly would split it at every line break."""
+    with file:
+        while piece := file.read(size):
+            yield piece
 
 
 @lru_cache

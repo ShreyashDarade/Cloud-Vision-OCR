@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { ProsePage } from "@/components/prose-page";
-import { FAMILIES, HANDWRITING, RUNS_ON } from "@/lib/engine-words";
+import { FAMILIES, HANDWRITING, RUNS } from "@/lib/engine-words";
 import { getEngines } from "@/lib/server";
 
 export const metadata: Metadata = { title: "OCR engines", description: "The OCR engines Foliotext offers, each with the record of a real run." };
@@ -18,7 +18,7 @@ export default async function Engines() {
             <table>
               <tbody>
                 <tr><th scope="row">Type</th><td>{FAMILIES[engine.family]}</td></tr>
-                <tr><th scope="row">Runs</th><td>{RUNS_ON[engine.runs_on]}</td></tr>
+                <tr><th scope="row">Runs</th><td>{RUNS[engine.group]}</td></tr>
                 <tr><th scope="row">Languages</th><td>{engine.abilities.languages}</td></tr>
                 <tr><th scope="row">Handwriting</th><td>{HANDWRITING[engine.abilities.handwriting ?? "unknown"]}</td></tr>
               </tbody>

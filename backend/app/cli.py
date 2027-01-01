@@ -1,5 +1,6 @@
 """The foliotext command."""
 
+import json
 import subprocess
 import sys
 import time
@@ -35,16 +36,46 @@ def migrate(undo: int | None) -> None:
     click.echo("The last changes were undone." if undo else "The database is up to date.")
 
 
+@cli.command("lock-engine")
+@click.argument("engine_id")
+def lock_engine(engine_id: str) -> None:
+    """Write the exact versions and fingerprints of an engine's packages."""
+    from app.modules.engines.service import lock_library
+
+    lock_library(engine_id)
+    click.echo(f"{engine_id} is locked.")
+
+
 @cli.command("prove-engine")
 @click.argument("engine_id")
 @click.argument("sample", type=click.Path(exists=True, dir_okay=False, path_type=Path))
 @click.option("--source", required=True, help="Where the sample comes from, with its licence.")
 @click.option("--language", "-l", multiple=True, default=["en"])
-def prove_engine(engine_id: str, sample: Path, source: str, language: tuple[str, ...]) -> None:
+@click.option("--model", help="The model to use, for engines that have several.")
+@click.option(
+    "--secret-file",
+    type=click.Path(exists=True, path_type=Path),
+    help="A JSON file with the credentials.",
+)
+def prove_engine(
+    engine_id: str,
+    sample: Path,
+    source: str,
+    language: tuple[str, ...],
+    model: str | None,
+    secret_file: Path | None,
+) -> None:
     """Run an installed engine on a real page and keep the result as evidence."""
     from app.modules.engines.prove import record_evidence
 
-    evidence = record_evidence(engine_id, sample, source, list(language))
+    evidence = record_evidence(
+        engine_id,
+        sample,
+        source,
+        list(language),
+        model=model,
+        secret=json.loads(secret_file.read_text("utf-8")) if secret_file else None,
+    )
     click.echo(f"{engine_id} {evidence.engine_version} read the page in {evidence.seconds} s.")
     click.echo(evidence.text_start)
 
@@ -57,7 +88,7 @@ def vault() -> None:
 @vault.command("new-key")
 def vault_new_key() -> None:
     """Create the vault key, or replace it and re-seal every stored credential."""
-    from app.modules.credentials.vault import create_key, move_to_active_key
+    from app.modules.connections.vault import create_key, move_to_active_key
 
     key_id = create_key()
     moved = move_to_active_key()
@@ -91,11 +122,19 @@ def worker() -> None:
 
 
 @cli.command()
+def caller() -> None:
+    """Run the only part that can open stored keys. It talks to outside providers."""
+    from app.worker.main import run_worker
+
+    run_worker(providers=True)
+
+
+@cli.command()
 def start() -> None:
     """Run every part of the backend together, for one machine."""
     parts = {
         name: subprocess.Popen([sys.executable, "-m", "app.cli", name])
-        for name in ("api", "worker")
+        for name in ("api", "worker", "caller")
     }
     try:
         while True:

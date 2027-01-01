@@ -3,7 +3,7 @@
 import math
 from dataclasses import dataclass
 
-from app.modules.engines.contract import InputRules
+from app.modules.engines.settings import InputRules
 from app.modules.inspection.contract import PageInspection
 
 LOWEST, HIGHEST = 200, 400

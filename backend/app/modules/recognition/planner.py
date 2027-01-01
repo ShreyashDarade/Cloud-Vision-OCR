@@ -8,18 +8,20 @@ from sqlalchemy.orm import Session
 from app.core import job_queue as jobs
 from app.core.config import get_settings
 from app.core.database import now
-from app.core.exceptions import Conflict, Invalid, TooMany
+from app.core.exceptions import Conflict, Invalid, NotAllowed, TooMany
 from app.modules.accounts.models import User
+from app.modules.connections import service as connections
 from app.modules.documents.models import Document
 from app.modules.engines import service as engines
 from app.modules.engines.contract import EngineFailure
-from app.modules.engines.runtime import RAPIDOCR_SCRIPTS, SCRIPT_LANGUAGES
+from app.modules.engines.languages import SCRIPT_LANGUAGES
 from app.modules.recognition import repository
 from app.modules.recognition.models import Run
 from app.modules.recognition.schemas import NewRun
 
 AUTOMATIC = "automatic"
-# Languages RapidOCR's built-in model reads. Others go to Tesseract.
+# What RapidOCR's built-in model reads. Everything else goes to Tesseract.
+RAPIDOCR_SCRIPTS = {"", "Latin", "Han"}
 RAPIDOCR_LANGUAGES = {
     "zh",
     "zh-hans",
@@ -68,11 +70,9 @@ def start_run(
     if engine == AUTOMATIC and user.default_engine in engines.ready_ids(session, user.id):
         engine = user.default_engine or AUTOMATIC
     if engine != AUTOMATIC:
-        found = engines.find(engine)
-        if found.runs_on == "instance" and engine not in engines.enabled_ids(session, user.id):
-            raise Conflict("engine_not_enabled", f"Enable {found.name} on the Engines page first.")
-    if allowed is not None and new.connection_id and new.connection_id not in allowed:
-        raise Invalid("connection_not_allowed", "This API key may not use that connection.")
+        _check_choice(session, user, engine, new, allowed)
+    elif new.connection_id:
+        raise Invalid("engine_needed", "Name the engine to use with this connection.")
     if pages_left(session, user.id) == 0:
         raise TooMany("page_limit", "You have used all your pages for this month.")
     run = Run(
@@ -87,6 +87,34 @@ def start_run(
     return run
 
 
+def _check_choice(
+    session: Session, user: User, engine_id: str, new: NewRun, allowed: frozenset[uuid.UUID] | None
+) -> None:
+    engine = engines.find(engine_id)
+    if not engine.needs_connection:
+        if new.connection_id:
+            raise Invalid("connection_not_needed", f"{engine.name} does not use a connection.")
+        if engine_id not in engines.enabled_ids(session, user.id):
+            raise Conflict("engine_not_enabled", f"Enable {engine.name} on the Engines page first.")
+        return
+    if new.connection_id is None:
+        raise Invalid("connection_needed", f"Choose which {engine.name} connection to use.")
+    connection = connections.find(session, user.id, new.connection_id)
+    if connection.provider != engine_id:
+        raise Invalid("connection_wrong", f"That connection is not for {engine.name}.")
+    if allowed is not None and connection.id not in allowed:
+        raise NotAllowed("connection_not_allowed", "This API key may not use that connection.")
+    if connection.status != "working":
+        raise Conflict("connection_not_working", f"Your {engine.name} connection is not working.")
+    if engine.needs_model and not new.options.model:
+        raise Invalid("model_needed", f"Choose a {engine.model_label.lower()}.")
+
+
+def reading_job(run: Run) -> str:
+    """Only the caller process takes jobs that need somebody's key."""
+    return "read_with_provider" if run.connection_id else "read_document"
+
+
 def read_again(
     session: Session,
     user: User,
@@ -97,7 +125,7 @@ def read_again(
     if document.status != "ready":
         raise Conflict("document_not_ready", "Wait until this document has been inspected.")
     run = start_run(session, user, document, new, allowed=allowed)
-    jobs.enqueue(session, "read_document", {"run_id": str(run.id)}, user_id=user.id)
+    jobs.enqueue(session, reading_job(run), {"run_id": str(run.id)}, user_id=user.id)
     return run
 
 

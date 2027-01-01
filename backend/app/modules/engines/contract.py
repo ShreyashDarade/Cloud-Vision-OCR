@@ -1,7 +1,5 @@
 """What every engine accepts and returns. Positions are 0 to 1 from the top left of the page."""
 
-from typing import Literal
-
 from pydantic import BaseModel, Field
 
 
@@ -64,78 +62,3 @@ class EngineFailure(Exception):
         self.message = message
         self.temporary = temporary
         self.retry_after = retry_after
-
-
-class Link(BaseModel):
-    title: str
-    url: str
-    checked_on: str
-
-
-class Licence(BaseModel):
-    kind: Literal["open", "attribution", "non_commercial", "restricted", "undeclared", "service"]
-    code: str
-    models: str | None = None
-    version: str
-    note: str | None = None
-    url: str
-
-
-class Needs(BaseModel):
-    memory_mb: int | None = None
-    graphics_card: bool = False
-    systems: list[Literal["windows", "linux", "mac"]] = Field(default_factory=list)
-    download_mb: int | None = None
-    program: str | None = None
-    runs_code_from_models: bool = False
-
-
-class Abilities(BaseModel):
-    positions: Literal["word", "line", "block", "none"]
-    confidence: bool
-    tables: bool = False
-    handwriting: Literal["yes", "limited", "no", "unknown"] = "unknown"
-    languages: str
-
-
-class InputRules(BaseModel):
-    """How a page should be prepared for this engine."""
-
-    dpi: int = 300
-    longest_side: int | None = None
-    most_pixels: int | None = None
-    most_bytes: int | None = None
-    clean_up: bool = False
-
-
-class CredentialField(BaseModel):
-    name: str
-    label: str
-    secret: bool = True
-    help: str | None = None
-    placeholder: str | None = None
-
-
-class DataHandling(BaseModel):
-    leaves_instance: bool
-    where: str
-    kept: str
-    training: str
-
-
-class EngineDescriptor(BaseModel):
-    id: str
-    name: str
-    maker: str
-    family: Literal["classical", "neural", "vision_model", "cloud_ocr", "framework"]
-    runs_on: Literal["instance", "provider", "connector"]
-    paid: bool = False
-    summary: str
-    licence: Licence
-    needs: Needs = Field(default_factory=Needs)
-    abilities: Abilities
-    input: InputRules = Field(default_factory=InputRules)
-    provider: str | None = None
-    data_handling: DataHandling
-    links: list[Link]
-    limits: list[str] = Field(default_factory=list)

@@ -8,9 +8,9 @@ from sqlalchemy.orm import Session
 
 from app.core.database import new_id, now, transaction
 from app.core.exceptions import AppError
-from app.modules.credentials.key_store import get_key_store
-from app.modules.credentials.models import Connection, ConnectionEvent, VaultKey
-from app.modules.credentials.sealing import (
+from app.modules.connections.key_store import get_key_store
+from app.modules.connections.models import Connection, ConnectionEvent, VaultKey
+from app.modules.connections.sealing import (
     Binding,
     Sealed,
     binding_for,

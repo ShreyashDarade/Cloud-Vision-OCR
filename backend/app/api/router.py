@@ -4,6 +4,7 @@ from fastapi import APIRouter
 
 from app.modules.accounts import routes as accounts
 from app.modules.api_keys import routes as api_keys
+from app.modules.connections import routes as connections
 from app.modules.documents import routes as documents
 from app.modules.engines import routes as engines
 from app.modules.exports import routes as exports
@@ -15,6 +16,7 @@ api_router.include_router(accounts.auth)
 api_router.include_router(accounts.account)
 api_router.include_router(api_keys.router)
 api_router.include_router(engines.router)
+api_router.include_router(connections.router)
 api_router.include_router(documents.router)
 api_router.include_router(recognition.router)
 api_router.include_router(exports.router)

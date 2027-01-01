@@ -4,43 +4,42 @@
   "ran_on": "2027-01-01",
   "sample": "scan-page.jpg",
   "sample_source": "The Career and Character of Abraham Lincoln, 1915, archive.org/details/careercharactero00choa_0, public domain",
-  "seconds": 2.2,
+  "seconds": 3.3,
   "request": {
-    "operation": "read",
-    "details": {
-      "image": "page.png",
-      "languages": [
-        "en"
-      ],
-      "dpi": 300
-    }
+    "image": "page.png",
+    "languages": [
+      "en"
+    ],
+    "dpi": 300
   },
   "response": {
-    "lines": [
-      {
-        "text": "5s",
-        "confidence": 0.50313377,
-        "box": {
-          "x0": 0.03086890243902439,
-          "y0": 0.009686609686609686,
-          "x1": 0.04763719512195122,
-          "y1": 0.019373219373219373
-        },
-        "words": [
-          {
-            "text": "5s",
-            "confidence": 0.50313377,
-            "box": {
-              "x0": 0.03086890243902439,
-              "y0": 0.009686609686609686,
-              "x1": 0.04763719512195122,
-              "y1": 0.019373219373219373
-            }
+    "first_line": {
+      "text": "5s",
+      "confidence": 0.50313377,
+      "box": {
+        "x0": 0.03086890243902439,
+        "y0": 0.009686609686609686,
+        "x1": 0.04763719512195122,
+        "y1": 0.019373219373219373
+      },
+      "words": [
+        {
+          "text": "5s",
+          "confidence": 0.50313377,
+          "box": {
+            "x0": 0.03086890243902439,
+            "y0": 0.009686609686609686,
+            "x1": 0.04763719512195122,
+            "y1": 0.019373219373219373
           }
-        ]
-      }
-    ],
-    "lines_in_total": 31
+        }
+      ]
+    },
+    "lines": 31,
+    "tables": 0,
+    "confidence": 0.9267544759643467,
+    "flags": [],
+    "usage": {}
   },
-  "text_start": "5s\n\nthe legislature of Illincis, but failed at the polls. Yot his vast popularity with\nthose who knew him was manifest» The district consisted of several countiss, but the\nunaniyous vote of the people of his own country was for Lincoln. Another unsuccessful\nattempt at storekeeping was followed by better luck at surveying, until his horse and\n\ninstruments were levied upen under execution for the debte cf his business venture,\n\n22\n\n\"I have thus gone into detail in sketching his early years, becauce upon\nthese strange foundatiens the structure of his great fame and service was built. In the\nplace"
+  "text_start": "5s\nthe legislature of Illincis, but failed at the polls. Yot his vast popularity with\nthose who knew him was manifest» The district consisted of several countiss, but the\nunaniyous vote of the people of his own country was for Lincoln. Another unsuccessful\nattempt at storekeeping was followed by better luck at surveying, until his horse and\ninstruments were levied upen under execution for the debte cf his business venture,\n22\n\"I have thus gone into detail in sketching his early years, becauce upon\nthese strange foundatiens the structure of his great fame and service was built. In the\nplace of "
 }

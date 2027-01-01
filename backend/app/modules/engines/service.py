@@ -14,16 +14,17 @@ from app.core.exceptions import Conflict, Invalid, NotFound
 from app.core.logging import get_logger
 from app.core.work_folder import work_folder
 from app.modules.accounts.models import User
-from app.modules.engines import runtime
-from app.modules.engines.contract import EngineDescriptor, EngineFailure
+from app.modules.engines.contract import EngineFailure
+from app.modules.engines.engine import library_folder, library_python, open_engine
 from app.modules.engines.models import EnabledEngine, EngineInstall
-from app.modules.engines.registry import ENGINES, offered
+from app.modules.engines.registry import offered
+from app.modules.engines.settings import EngineSettings, all_engines
 
 log = get_logger("engines")
 
 
-def find(engine_id: str) -> EngineDescriptor:
-    engine = ENGINES.get(engine_id)
+def find(engine_id: str) -> EngineSettings:
+    engine = all_engines().get(engine_id)
     if engine is None or engine not in offered():
         raise NotFound("engine")
     return engine
@@ -57,9 +58,9 @@ def installs(session: Session) -> dict[str, EngineInstall]:
 
 def enable(user: User, engine_id: str, licence_version: str) -> None:
     engine = find(engine_id)
-    if engine.runs_on != "instance":
+    if engine.needs_connection:
         raise Invalid("not_installable", "This engine is connected with your own account.")
-    if licence_version != engine.licence.version:
+    if licence_version != engine.agreement:
         raise Conflict(
             "licence_changed", "The licence has changed. Read it again before accepting."
         )
@@ -104,11 +105,11 @@ def install_engine(payload: dict[str, str]) -> None:
     """Worker job: download from the official source, then prove that it starts."""
     engine_id = payload["engine_id"]
     try:
-        if engine_id in runtime.DOWNLOADED:
+        if all_engines()[engine_id].run.library:
             _update(engine_id, status="installing", step="Downloading from the official source")
-            _install_environment(engine_id)
+            _install_library(engine_id)
         _update(engine_id, status="installing", step="Checking that it starts")
-        with work_folder() as folder, runtime.running(engine_id, folder) as engine:
+        with work_folder() as folder, open_engine(engine_id, folder) as engine:
             version = engine.version
     except EngineFailure as failure:
         _update(engine_id, status="failed", step=None, problem_message=failure.message)
@@ -128,11 +129,12 @@ def repair_installs() -> None:
     """Fetch engines again whose files are gone, for example after moving the data folder."""
     with transaction() as session:
         for install in installs(session).values():
-            downloaded = install.engine_id in runtime.DOWNLOADED
+            settings = all_engines().get(install.engine_id)
+            downloaded = settings is not None and settings.run.library is not None
             if (
                 install.status == "ready"
                 and downloaded
-                and not runtime.environment_python(install.engine_id).exists()
+                and not library_python(install.engine_id).exists()
             ):
                 install.status, install.step = "waiting", "Waiting to start"
                 jobs.enqueue(session, "install_engine", {"engine_id": install.engine_id})
@@ -148,24 +150,69 @@ def give_up_installing(payload: dict[str, str]) -> None:
     )
 
 
-def _install_environment(name: str) -> None:
-    """Exact versions, each checked against the fingerprint in the lock file."""
+def _uv(*arguments: str) -> str:
     uv = shutil.which("uv")
     if uv is None:
         raise EngineFailure("installer_missing", "The uv program is needed to download engines.")
-    folder = runtime.environment_folder(name)
     keep = ("PATH", "SYSTEMROOT", "TEMP", "TMP", "HOME", "USERPROFILE", "LOCALAPPDATA", "APPDATA")
     result = subprocess.run(
-        [uv, "sync", "--frozen", "--no-dev", "--project", str(runtime.ENGINE_FOLDERS / name)],
-        env={key: os.environ[key] for key in keep if key in os.environ}
-        | {"UV_PROJECT_ENVIRONMENT": str(folder), "UV_LINK_MODE": "copy"},
+        [uv, *arguments],
+        env={key: os.environ[key] for key in keep if key in os.environ} | {"UV_LINK_MODE": "copy"},
         capture_output=True,
         text=True,
         check=False,
-        timeout=1800,
+        timeout=3000,
     )
     if result.returncode:
-        log.warning("engine_download_failed", runtime=name, reason=result.stderr[-400:])
+        log.warning("engine_download_failed", step=arguments[1], reason=result.stderr[-500:])
         raise EngineFailure(
             "download_failed", "The download did not finish. Try again in a moment."
         )
+    return result.stdout
+
+
+def install_if_missing(engine_id: str) -> None:
+    """For maintainers, who run an engine before it can be offered to anyone."""
+    if all_engines()[engine_id].run.library and not library_python(engine_id).exists():
+        _install_library(engine_id)
+
+
+def _install_library(engine_id: str) -> None:
+    """Exact versions, each checked against the fingerprint in the engine's lock file."""
+    lock = all_engines()[engine_id].lock_file
+    if not lock.exists():
+        raise EngineFailure("not_locked", "This engine has no list of exact versions yet.")
+    _uv("venv", "--allow-existing", "--python", "3.11", str(library_folder(engine_id)))
+    _uv("pip", "sync", "--require-hashes", "--python", str(library_python(engine_id)), str(lock))
+
+
+def lock_library(engine_id: str) -> None:
+    """Write the exact versions and fingerprints of an engine's packages. For maintainers."""
+    settings = all_engines()[engine_id]
+    assert settings.run.library  # noqa: S101
+    wanted = "\n".join(settings.run.library.packages)
+    with work_folder() as folder:
+        (folder / "wanted.in").write_text(wanted, encoding="utf-8")
+        unwanted = "\n".join(
+            f"{name} ; sys_platform == 'never'" for name in settings.run.library.leave_out
+        )
+        (folder / "leave-out.txt").write_text(unwanted, encoding="utf-8")
+        locked = _uv(
+            "pip",
+            "compile",
+            "--universal",
+            "--generate-hashes",
+            "--python-version",
+            "3.11",
+            "--no-header",
+            "--no-annotate",
+            "--override",
+            str(folder / "leave-out.txt"),
+            str(folder / "wanted.in"),
+        )
+    settings.lock_file.parent.mkdir(exist_ok=True)
+    settings.lock_file.write_text(
+        f"# Written by: uv run foliotext lock-engine {engine_id}\n{locked}",
+        encoding="utf-8",
+        newline="\n",
+    )

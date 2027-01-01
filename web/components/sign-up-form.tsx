@@ -9,7 +9,7 @@ export function SignUpForm({ kind, invitation }: { kind: "setup" | "open" | "inv
   const [sentTo, setSentTo] = useState<string | null>(null);
   const { form, onSubmit, busy, fields, problem } = useSend(async (values) => {
     const result = await api<{ next: string }>("/auth/sign-up", { body: { ...values, invitation } });
-    if (result.next === "signed_in") window.location.assign("/engines/start");
+    if (result.next === "signed_in") window.location.assign("/my-engines?welcome");
     else setSentTo(values.email ?? "");
   });
   if (sentTo) {

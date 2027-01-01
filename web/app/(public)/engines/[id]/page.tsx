@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ProsePage } from "@/components/prose-page";
-import { FAMILIES, HANDWRITING, LICENCES, POSITIONS, RUNS_ON } from "@/lib/engine-words";
+import { FAMILIES, HANDWRITING, LICENCES, POSITIONS, RUNS } from "@/lib/engine-words";
 import { getEngine } from "@/lib/server";
 
 type Props = { params: Promise<{ id: string }> };
@@ -24,7 +24,7 @@ export default async function EnginePage({ params }: Props) {
             <tbody>
               <tr><th scope="row">Made by</th><td>{engine.maker}</td></tr>
               <tr><th scope="row">Type</th><td>{FAMILIES[engine.family]}</td></tr>
-              <tr><th scope="row">Runs</th><td>{RUNS_ON[engine.runs_on]}</td></tr>
+              <tr><th scope="row">Runs</th><td>{RUNS[engine.group]}</td></tr>
               <tr><th scope="row">Languages</th><td>{engine.abilities.languages}</td></tr>
               <tr><th scope="row">Gives positions for</th><td>{POSITIONS[engine.abilities.positions]}</td></tr>
               <tr><th scope="row">Gives confidence</th><td>{engine.abilities.confidence ? "Yes" : "No"}</td></tr>
@@ -48,20 +48,22 @@ export default async function EnginePage({ params }: Props) {
       <section>
         <h2>Your pages</h2>
         <div>
-          <p>{engine.data_handling.where}</p>
-          <p>Kept: {engine.data_handling.kept}</p>
-          <p>Used for training: {engine.data_handling.training}</p>
+          <p>{engine.group === "free" ? "Read on this server. They go nowhere else." : engine.group === "own" ? "Sent to the model server whose address you enter." : `Sent to ${engine.maker}, with your own account.`}</p>
+          <p>Kept: {engine.data.kept}</p>
+          <p>Used for training: {engine.data.training}</p>
         </div>
       </section>
       {engine.limits && engine.limits.length > 0 && (
         <section><h2>Limits</h2><div><ul>{engine.limits.map((limit) => <li key={limit}>{limit}</li>)}</ul></div></section>
       )}
       <section>
-        <h2>Licence</h2>
+        <h2>{engine.licence ? "Licence" : "Terms"}</h2>
         <div>
-          <p>{LICENCES[engine.licence.kind]}. Code: {engine.licence.code}.{engine.licence.models ? ` Models: ${engine.licence.models}.` : ""} <a href={engine.licence.url}>Read the licence</a></p>
-          {engine.licence.note && <p>{engine.licence.note}</p>}
-          <ul>{engine.links.map((link) => <li key={link.url}><a href={link.url}>{link.title}</a>, checked on {link.checked_on}</li>)}</ul>
+          {engine.licence && <p>{LICENCES[engine.licence.kind]}. Code: {engine.licence.code}.{engine.licence.models ? ` Models: ${engine.licence.models}.` : ""} <a href={engine.licence.url}>Read the licence</a></p>}
+          {engine.licence?.note && <p>{engine.licence.note}</p>}
+          {engine.terms && <p><a href={engine.terms.url}>Read {engine.maker}&apos;s terms</a>{engine.price ? `. Price: ${engine.price}.` : ""}</p>}
+          {engine.terms?.note && <p>{engine.terms.note}</p>}
+          <ul>{Object.entries(engine.links).map(([title, url]) => <li key={url}><a href={url}>{title}</a></li>)}</ul>
         </div>
       </section>
     </ProsePage>

@@ -1,0 +1,244 @@
+# Vision models at a provider. Each person uses their own account, and the provider bills them.
+#
+# "chat" is the request format most providers share. An entry may replace any part of it.
+
+_shared:
+  chat: &chat
+    request:
+      method: POST
+      path: /chat/completions
+      body:
+        model: "{model}"
+        max_tokens: 8192
+        messages:
+          - role: user
+            content:
+              - { type: text, text: "{instruction}" }
+              - { type: image_url, image_url: { url: "data:{media_type};base64,{image}" } }
+    check: { path: /models }
+    models: { path: /models, from: data.*, id: id }
+  chat_answer: &chat_answer
+    whole_text: choices.0.message.content
+    stopped: choices.0.finish_reason
+    finished_when: [stop, end_turn, eos]
+    usage: { input_tokens: usage.prompt_tokens, output_tokens: usage.completion_tokens }
+  key: &key [{ name: api_key, label: API key }]
+  bearer: &bearer { Authorization: "Bearer {api_key}" }
+  sees: &sees { positions: none, confidence: false, handwriting: yes, tables: true, languages: "Depends on the model. Most read the major languages." }
+  size: &size { dpi: 200, longest_side: 2048, most_bytes: 4500000 }
+
+openai:
+  name: OpenAI
+  maker: OpenAI
+  summary: OpenAI's vision models, with your own API key.
+  keys_only_on_private_servers: true
+  terms: { url: "https://openai.com/policies/services-agreement/", note: "OpenAI's agreement says API keys may not be transferred to a third party. So your key can be stored on a server you run yourself, but not on a public Foliotext." }
+  abilities: *sees
+  input: { dpi: 200, longest_side: 2048, most_bytes: 15000000 }
+  data: { kept: "Up to 30 days, to check for abuse.", training: "Not by default for API use." }
+  links: { API keys: "https://platform.openai.com/api-keys", Models: "https://developers.openai.com/api/docs/models" }
+  credentials: *key
+  suggested_models: [gpt-6.2-sol, gpt-6.1-terra, gpt-6-luna]
+  run:
+    web:
+      address: https://api.openai.com/v1
+      headers: *bearer
+      check: { path: /models }
+      models: { path: /models, from: data.*, id: id, name_contains: [gpt-5, gpt-6] }
+      request:
+        method: POST
+        path: /responses
+        body:
+          model: "{model}"
+          store: false
+          input: [{ role: user, content: [{ type: input_text, text: "{instruction}" }, { type: input_image, image_url: "data:{media_type};base64,{image}", detail: high }] }]
+  answer: { whole_text: output.*.content.*.text, stopped: status, finished_when: [completed], usage: { input_tokens: usage.input_tokens, output_tokens: usage.output_tokens } }
+
+anthropic:
+  name: Claude
+  maker: Anthropic
+  summary: Anthropic's Claude models, with your own API key. Claude Pro and Max plans cannot be used here.
+  terms: { url: "https://www.anthropic.com/legal/commercial-terms" }
+  abilities: *sees
+  input: { dpi: 190, longest_side: 2576, most_bytes: 7000000 }
+  data: { kept: "Up to 30 days.", training: "Not without your permission." }
+  links: { API keys: "https://platform.claude.com/settings/keys", Models: "https://platform.claude.com/docs/en/about-claude/models/overview" }
+  credentials: *key
+  suggested_models: [claude-sonnet-5-6, claude-opus-5-6, claude-haiku-5-5]
+  run:
+    web:
+      address: https://api.anthropic.com/v1
+      headers: { x-api-key: "{api_key}", anthropic-version: "2026-10-21" }
+      check: { path: /models }
+      models: { path: "/models?limit=100", from: data.*, id: id, name: display_name, sees_images: capabilities.image_input.supported }
+      request:
+        method: POST
+        path: /messages
+        body:
+          model: "{model}"
+          max_tokens: 8192
+          messages: [{ role: user, content: [{ type: image, source: { type: base64, media_type: "{media_type}", data: "{image}" } }, { type: text, text: "{instruction}" }] }]
+  answer: { whole_text: content.*.text, stopped: stop_reason, finished_when: [end_turn, stop_sequence], usage: { input_tokens: usage.input_tokens, output_tokens: usage.output_tokens } }
+
+gemini:
+  name: Gemini
+  maker: Google
+  summary: Google's Gemini models, with your own API key from AI Studio.
+  terms: { url: "https://ai.google.dev/gemini-api/terms", note: "On Google's free tier your pages may be used to improve its products and read by people. Use a paid key for anything private. In the EU, Switzerland and the UK a paid key is required." }
+  abilities: *sees
+  input: { dpi: 200, longest_side: 3072, most_bytes: 14000000 }
+  data: { kept: "See Google's terms.", training: "Yes on the free tier. No with a paid key." }
+  links: { API keys: "https://aistudio.google.com/apikey", Prices: "https://ai.google.dev/gemini-api/docs/pricing" }
+  credentials: *key
+  suggested_models: [gemini-3.8-flash, gemini-3.5-flash-lite]
+  run:
+    web:
+      address: https://generativelanguage.googleapis.com/v1beta
+      headers: { x-goog-api-key: "{api_key}" }
+      check: { path: /models }
+      models: { path: "/models?pageSize=200", from: models.*, id: name, name: displayName, remove: models/, name_contains: [gemini] }
+      request:
+        method: POST
+        path: "/models/{model}:generateContent"
+        body: { contents: [{ role: user, parts: [{ inline_data: { mime_type: "{media_type}", data: "{image}" } }, { text: "{instruction}" }] }] }
+  answer: { whole_text: candidates.0.content.parts.*.text, stopped: candidates.0.finishReason, finished_when: [STOP], usage: { input_tokens: usageMetadata.promptTokenCount, output_tokens: usageMetadata.candidatesTokenCount } }
+
+mistral:
+  name: Mistral models
+  maker: Mistral AI
+  summary: Mistral's general vision models. For plain reading, Mistral OCR is the better choice.
+  terms: { url: "https://legal.mistral.ai/terms/commercial-terms-of-service" }
+  abilities: *sees
+  input: { dpi: 150, longest_side: 1540, most_bytes: 9000000 }
+  data: { kept: "Up to 30 days.", training: "Depends on your plan. Check it in your Mistral account." }
+  links: { API keys: "https://console.mistral.ai/api-keys" }
+  credentials: *key
+  suggested_models: [mistral-large-4-0, mistral-small-2506]
+  run:
+    web:
+      <<: *chat
+      address: https://api.mistral.ai/v1
+      headers: *bearer
+      models: { path: /models, from: data.*, id: id, sees_images: capabilities.vision }
+  answer: *chat_answer
+
+openrouter:
+  name: OpenRouter
+  maker: OpenRouter
+  summary: One account for the vision models of many companies.
+  terms: { url: "https://openrouter.ai/terms" }
+  abilities: *sees
+  input: *size
+  data: { kept: "Depends on the company behind the model.", training: "Foliotext asks OpenRouter to use only companies that do not keep your data for training." }
+  links: { API keys: "https://openrouter.ai/settings/keys", Models: "https://openrouter.ai/models?input_modalities=image" }
+  credentials: *key
+  run:
+    web:
+      address: https://openrouter.ai/api/v1
+      headers: *bearer
+      # Its list of models answers without a key, so the key itself is asked about.
+      check: { path: /key }
+      models: { path: /models, from: data.*, id: id, name: name, includes: { at: architecture.input_modalities, value: image } }
+      request:
+        method: POST
+        path: /chat/completions
+        body:
+          model: "{model}"
+          max_tokens: 8192
+          provider: { data_collection: deny, allow_fallbacks: false }
+          messages: [{ role: user, content: [{ type: text, text: "{instruction}" }, { type: image_url, image_url: { url: "data:{media_type};base64,{image}" } }] }]
+  answer: *chat_answer
+
+groq:
+  name: Groq
+  maker: Groq
+  summary: Open vision models on very fast hardware.
+  terms: { url: "https://groq.com/terms-of-use" }
+  abilities: *sees
+  input: { dpi: 200, longest_side: 2048, most_bytes: 2900000 }
+  data: { kept: "Not kept by default.", training: "Not stated in the pages we read." }
+  links: { API keys: "https://console.groq.com/keys" }
+  credentials: *key
+  run: { web: { <<: *chat, address: "https://api.groq.com/openai/v1", headers: *bearer } }
+  answer: *chat_answer
+
+together:
+  name: Together AI
+  maker: Together AI
+  summary: A wide choice of open vision models.
+  terms: { url: "https://www.together.ai/terms-of-service" }
+  abilities: *sees
+  input: *size
+  data: { kept: "Not kept by default for new accounts.", training: "Not stated in the pages we read." }
+  links: { API keys: "https://api.together.ai/settings/api-keys" }
+  credentials: *key
+  run: { web: { <<: *chat, address: "https://api.together.xyz/v1", headers: *bearer, models: { path: /models, from: "*", id: id, name: display_name } } }
+  answer: *chat_answer
+
+fireworks:
+  name: Fireworks AI
+  maker: Fireworks AI
+  summary: Open vision models, served fast.
+  terms: { url: "https://fireworks.ai/terms-of-service" }
+  abilities: *sees
+  input: *size
+  data: { kept: "Not logged for open models.", training: "Not stated in the pages we read." }
+  links: { API keys: "https://app.fireworks.ai/settings/users/api-keys" }
+  credentials: *key
+  run: { web: { <<: *chat, address: "https://api.fireworks.ai/inference/v1", headers: *bearer, models: { path: /models, from: data.*, id: id, sees_images: supports_image_input } } }
+  answer: *chat_answer
+
+huggingface:
+  name: Hugging Face
+  maker: Hugging Face
+  summary: Vision models from many companies with one Hugging Face token.
+  terms: { url: "https://huggingface.co/terms-of-service" }
+  abilities: *sees
+  input: *size
+  data: { kept: "Hugging Face keeps no pages. The company that runs the model has its own rules.", training: "Depends on that company." }
+  links: { Tokens: "https://huggingface.co/settings/tokens" }
+  credentials: [{ name: api_key, label: Access token, help: "Allow \"Make calls to Inference Providers\"." }]
+  run:
+    web:
+      <<: *chat
+      address: https://router.huggingface.co/v1
+      headers: *bearer
+      check: { address: "https://huggingface.co/api", path: /whoami-v2 }
+      models: { path: /models, from: data.*, id: id, includes: { at: architecture.input_modalities, value: image } }
+  answer: *chat_answer
+
+qwen:
+  name: Qwen
+  maker: Alibaba Cloud
+  summary: Alibaba's Qwen vision models, including ones made for reading documents.
+  terms: { url: "https://www.alibabacloud.com/help/en/legal" }
+  abilities: *sees
+  input: { dpi: 280, longest_side: 3600, most_pixels: 8388608, most_bytes: 7000000 }
+  data: { kept: "Up to 30 days.", training: "Not used for training." }
+  links: { API keys: "https://www.alibabacloud.com/help/en/model-studio/get-api-key" }
+  credentials:
+    - { name: workspace, label: Workspace ID, secret: false, pattern: "^[A-Za-z0-9-]{3,64}$" }
+    - { name: region, label: Region, secret: false, choices: [ap-southeast-1, us-east-1, cn-beijing] }
+    - { name: api_key, label: API key }
+  run: { web: { <<: *chat, address: "https://{workspace}.{region}.maas.aliyuncs.com/compatible-mode/v1", headers: *bearer } }
+  answer: *chat_answer
+
+azure_openai:
+  name: Azure OpenAI
+  maker: Microsoft
+  summary: OpenAI models in your own Azure account.
+  terms: { url: "https://www.microsoft.com/licensing/terms/" }
+  abilities: *sees
+  input: { dpi: 200, longest_side: 2048, most_bytes: 15000000 }
+  data: { kept: "Microsoft may keep pages for a time to check for abuse.", training: "Not used for training." }
+  links: { Azure portal: "https://portal.azure.com/" }
+  credentials:
+    - { name: resource, label: Resource name, secret: false, pattern: "^[a-z0-9][a-z0-9-]{1,62}$", help: "The first part of the address, before .openai.azure.com." }
+    - { name: api_key, label: Key }
+  model_label: Deployment name
+  run:
+    web:
+      <<: *chat
+      address: "https://{resource}.openai.azure.com/openai/v1"
+      headers: { api-key: "{api_key}" }
+  answer: *chat_answer

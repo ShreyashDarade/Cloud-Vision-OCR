@@ -5,9 +5,15 @@ export type Account = Schemas["AccountView"];
 export type DocumentDetail = Schemas["DocumentDetail"];
 export type DocumentList = Schemas["DocumentList"];
 export type DocumentView = Schemas["DocumentView"];
-export type Engine = Schemas["EngineDescriptor"];
+export type Engine = Schemas["EngineView"];
 export type EngineStatus = Schemas["EngineStatus"];
 export type Instance = Schemas["InstanceView"];
+export type Connection = Schemas["ConnectionView"];
+export type Invitation = Schemas["InvitationView"];
+export type ApiKey = Schemas["KeyView"];
+export type Usage = Schemas["Usage"];
+export type SearchHit = Schemas["SearchHit"];
+export type SignedInSession = Schemas["SessionView"];
 export type PageResult = Schemas["PageResultView"];
 export type Run = Schemas["RunView"];
 
@@ -26,13 +32,17 @@ export class ApiProblem extends Error {
 
 const OFFLINE = "Foliotext cannot be reached. Check your connection and try again.";
 
-export async function api<T = void>(path: string, options: { method?: string; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
+export async function api<T = void>(path: string, options: { method?: string; body?: unknown; signal?: AbortSignal; key?: string } = {}): Promise<T> {
   const isForm = options.body instanceof FormData;
   let answer: Response;
   try {
     answer = await fetch(`/api/v1${path}`, {
       method: options.method ?? (options.body === undefined ? "GET" : "POST"),
-      headers: options.body !== undefined && !isForm ? { "Content-Type": "application/json" } : undefined,
+      headers: {
+        ...(options.body !== undefined && !isForm ? { "Content-Type": "application/json" } : {}),
+        // The same key on a second try, so a lost answer never uploads a file twice.
+        ...(options.key ? { "Idempotency-Key": options.key } : {}),
+      },
       body: isForm ? (options.body as FormData) : options.body === undefined ? undefined : JSON.stringify(options.body),
       signal: options.signal,
       credentials: "same-origin",

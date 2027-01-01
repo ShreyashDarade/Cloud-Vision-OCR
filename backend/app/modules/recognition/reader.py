@@ -4,6 +4,7 @@ Every page is saved on its own, so a stopped worker continues where it left off.
 """
 
 import json
+import random
 import time
 import uuid
 from collections.abc import Iterator
@@ -20,19 +21,24 @@ from app.core.logging import get_logger
 from app.core.sandbox import Sandbox, SandboxFailed, SandboxRefused, python_sandbox
 from app.core.storage import get_storage
 from app.core.work_folder import work_folder
+from app.modules.accounts.models import User
+from app.modules.connections import service as connections
+from app.modules.connections import vault
+from app.modules.connections.models import Connection
 from app.modules.documents import repository as documents
 from app.modules.documents.models import Document, Page
 from app.modules.documents.service import fail
 from app.modules.engines import service as engines
 from app.modules.engines.contract import Box, EngineFailure, Line, PageReading
-from app.modules.engines.registry import ENGINES
-from app.modules.engines.runtime import SCRIPT_LANGUAGES, RunningEngine, running
+from app.modules.engines.engine import Engine, open_engine
+from app.modules.engines.languages import SCRIPT_LANGUAGES
+from app.modules.engines.settings import all_engines
 from app.modules.inspection.classify import classify
 from app.modules.inspection.contract import PageInspection, PageSigns
 from app.modules.inspection.resolution import plan_render
 from app.modules.recognition import planner, repository
 from app.modules.recognition.models import PageResult, Run, UsageEntry
-from app.modules.recognition.quality import find_flags, remove_invisible
+from app.modules.recognition.quality import compare, find_flags, remove_invisible
 from app.modules.recognition.schemas import RunOptions
 
 log = get_logger("reader")
@@ -42,6 +48,18 @@ SURE_OF_DIRECTION = 3.0
 # Right scripts scored 6.9 and up. A receipt in German scored 2.2 for Cyrillic.
 SURE_OF_SCRIPT = 5.0
 NEEDS_NO_ENGINE = {"blank", "digital"}
+MOST_ATTEMPTS, LONGEST_WAIT = 4, 60
+# Starting values. No tested standard for spotting invented text was found.
+EXTRA_WORDS, MISSING_WORDS = 0.15, 0.10
+ENDS_THE_RUN = {
+    "credentials_refused",
+    "provider_billing",
+    "connection_cap",
+    "not_found_there",
+    "model_wrong",
+    "language_missing",
+    "link_not_public",
+}
 
 
 @contextmanager
@@ -97,7 +115,9 @@ def inspect_document(payload: dict[str, str]) -> None:
             return
         row.status = "ready"
         for run in repository.open_runs(session, document_id):
-            jobs.enqueue(session, "read_document", {"run_id": str(run.id)}, user_id=row.user_id)
+            jobs.enqueue(
+                session, planner.reading_job(run), {"run_id": str(run.id)}, user_id=row.user_id
+            )
 
 
 def _inspect_page(
@@ -201,6 +221,7 @@ class _Reading:
         self.storage = get_storage()
         self.languages = self.options.languages
         self.directions: dict[int, dict[str, Any] | None] = {}
+        self.connection: Connection | None = None
 
     def go(self) -> None:
         waiting = [page for page in self.pages if page.number not in self.finished]
@@ -221,12 +242,12 @@ class _Reading:
                     engine_id = planner.choose_engine(self.ready, self.languages, script, kinds)
                     if not self.languages and script in SCRIPT_LANGUAGES:
                         self.languages = SCRIPT_LANGUAGES[script]
-                elif engine_id not in self.ready:
+                elif not self.run.connection_id and engine_id not in self.ready:
                     raise EngineFailure(
                         "engine_not_ready",
-                        f"{ENGINES[engine_id].name} is not ready. Check the Engines page.",
+                        f"{all_engines()[engine_id].name} is not ready. Check the Engines page.",
                     )
-                with running(engine_id, folder) as engine:
+                with self._open(engine_id, folder) as engine:
                     self._set_engine(engine_id, engine.version)
                     if self._reuse():
                         return
@@ -237,6 +258,49 @@ class _Reading:
                             self._read_with_engine(page, sandbox, engine, folder)
                         else:
                             self._read_without_engine(page)
+
+    @contextmanager
+    def _open(self, engine_id: str, folder: Path) -> Iterator[Engine]:
+        """A local engine, or a provider with this person's key, opened only for this run."""
+        if not self.run.connection_id:
+            with open_engine(engine_id, folder, languages=self.languages) as engine:
+                yield engine
+            return
+        with transaction() as session:
+            connection = session.get(Connection, self.run.connection_id)
+            owner = session.get_one(User, self.run.user_id)
+            if (
+                connection is None
+                or connection.user_id != owner.id
+                or connection.provider != engine_id
+            ):
+                raise EngineFailure("connection_gone", "This connection was removed.")
+            allowed, reason = connections.may_use(connection, owner)
+            if not allowed:
+                raise EngineFailure("connection_off", reason)
+            secret = vault.open_connection(session, connection, job_id=self.run.id)
+        self.connection = connection
+        with open_engine(
+            engine_id,
+            folder,
+            secret=secret,
+            model=self.options.model,
+            allow_private=owner.role == "owner",
+        ) as engine:
+            yield engine
+
+    def _check_cap(self) -> None:
+        cap = self.connection.monthly_page_cap if self.connection else None
+        if cap is None:
+            return
+        with transaction() as session:
+            used = repository.pages_used(
+                session, self.run.user_id, planner.month_start(), self.run.connection_id
+            )
+        if used >= cap:
+            raise EngineFailure(
+                "connection_cap", f"This connection has reached its {cap} pages for this month."
+            )
 
     def _needs_engine(self, page: Page) -> bool:
         if page.kind == "digital" and self.options.use_file_text == "never":
@@ -272,7 +336,7 @@ class _Reading:
         if "tesseract" not in self.ready:
             return ""
         scripts = []
-        with running("tesseract", folder) as engine:
+        with open_engine("tesseract", folder) as engine:
             if not engine.finds_direction:
                 return ""
             for page in pages[:3]:
@@ -282,7 +346,7 @@ class _Reading:
         return max(set(scripts), key=scripts.count) if scripts else ""
 
     def _direction(
-        self, page: Page, sandbox: Sandbox, engine: RunningEngine, folder: Path
+        self, page: Page, sandbox: Sandbox, engine: Engine, folder: Path
     ) -> dict[str, Any] | None:
         if page.number not in self.directions:
             target = folder / "direction.png"
@@ -313,61 +377,118 @@ class _Reading:
             page, reading, source="file_text", flags=self._hidden_flag(inspection), started=started
         )
 
-    def _read_with_engine(
-        self, page: Page, sandbox: Sandbox, engine: RunningEngine, folder: Path
-    ) -> None:
+    def _read_with_engine(self, page: Page, sandbox: Sandbox, engine: Engine, folder: Path) -> None:
         started = time.perf_counter()
+        self._check_cap()
         try:
             inspection = self._inspection(page)
-            rules = ENGINES[engine.engine_id].input
+            rules = engine.settings.input
             plan = plan_render(inspection, rules, asked=self.options.dpi)
             image = folder / "page.png"
+            flags = self._hidden_flag(inspection)
             use_regions = page.kind == "mixed" and self.options.use_file_text == "auto"
             if use_regions:
                 reading, done = self._read_images(
                     inspection, page, sandbox, engine, image, plan.dpi
                 )
             else:
+                # Cloud services and vision models get the page as it is, only turned upright.
+                here = not engine.settings.needs_connection
                 prepared = sandbox.call(
                     "prepare",
                     index=page.number - 1,
                     target=str(image),
                     dpi=plan.dpi,
                     quarter_turns=self._turns(page, sandbox, engine, folder),
-                    straighten=self._wants("straighten", page.kind not in ("digital", "outlined")),
-                    flatten=self._wants("flatten", page.kind == "photographed"),
+                    straighten=self._wants(
+                        "straighten", here and page.kind not in ("digital", "outlined")
+                    ),
+                    flatten=self._wants("flatten", here and page.kind == "photographed"),
                     clean=self._wants(
                         "clean_up", rules.clean_up and page.kind not in ("digital", "outlined")
                     ),
                     most_bytes=rules.most_bytes,
                 )
                 done = prepared["corrections"]
-                reading = engine.read(image, self.languages, plan.dpi)
+                reading = self._ask(engine, image, plan.dpi, prepared["media_type"])
                 if done:
                     self._keep_picture(page, image)
+                if engine.settings.family == "vision_model":
+                    flags += self._cross_check(reading, image, folder)
             self._save(
                 page,
                 reading,
                 source="both" if use_regions else "engine",
                 dpi=plan.dpi,
                 corrections=[*done, {"name": "resolution", "reason": plan.reason}],
-                flags=self._hidden_flag(inspection),
+                flags=flags,
                 started=started,
             )
         except EngineFailure as failure:
-            if failure.code == "language_missing":
-                raise
-            self._save_problem(page, failure.code, failure.message, started)
-            if failure.code == "engine_stopped":
-                raise
+            self._page_failed(page, failure, started)
         except SandboxRefused as refused:
             self._save_problem(page, refused.code, refused.message, started)
+
+    def _page_failed(self, page: Page, failure: EngineFailure, started: float) -> None:
+        """Some failures concern one page. Others would repeat on every page, so they end the run."""
+        if failure.code == "credentials_refused" and self.run.connection_id:
+            connections.mark(self.run.connection_id, "refused", failure.message)
+        if failure.code in ENDS_THE_RUN:
+            raise failure
+        self._save_problem(page, failure.code, failure.message, started)
+        if failure.code == "engine_stopped":
+            raise failure
+
+    def _ask(
+        self, engine: Engine, image: Path, dpi: int, media_type: str = "image/png"
+    ) -> PageReading:
+        """Ask again after a passing problem, waiting longer each time."""
+        for attempt in range(1, MOST_ATTEMPTS + 1):
+            try:
+                return engine.read(image, self.languages, dpi, media_type)
+            except EngineFailure as failure:
+                if not failure.temporary or attempt == MOST_ATTEMPTS:
+                    raise
+                wait = failure.retry_after or 2**attempt * (0.6 + random.random() * 0.8)  # noqa: S311
+                log.info(
+                    "asking_again", engine=engine.settings.id, code=failure.code, attempt=attempt
+                )
+                time.sleep(min(wait, LONGEST_WAIT))
+        raise AssertionError("unreachable")
+
+    def _cross_check(self, reading: PageReading, image: Path, folder: Path) -> list[str]:
+        """A vision model can leave words out or make them up. A plain engine cannot invent."""
+        helper = next(
+            (engine for engine in ("rapidocr", "tesseract") if engine in self.ready), None
+        )
+        other_script = {code.lower() for code in self.languages} - planner.RAPIDOCR_LANGUAGES
+        if helper == "rapidocr" and other_script:
+            helper = "tesseract" if "tesseract" in self.ready else None
+        if helper is None or not reading.text.strip():
+            return ["not_cross_checked"]
+        try:
+            with open_engine(helper, folder) as plain:
+                other = plain.read(image, self.languages, 300)
+        except EngineFailure:
+            return ["not_cross_checked"]
+        if len(other.text.split()) < 5:
+            return ["not_cross_checked"]
+        found = compare(reading.text, other.text)
+        reading.usage["words_only_in_this_reading"] = round(float(str(found["only_first"])), 3)
+        reading.usage["words_missing_from_this_reading"] = round(
+            float(str(found["only_second"])), 3
+        )
+        differs = (
+            float(str(found["only_first"])) > EXTRA_WORDS
+            or float(str(found["only_second"])) > MISSING_WORDS
+        )
+        return ["differs" if differs else "cross_checked"]
 
     def _wants(self, name: str, automatic: bool) -> bool:
         asked = getattr(self.options, name)
         return automatic if asked == "auto" else asked == "on"
 
-    def _turns(self, page: Page, sandbox: Sandbox, engine: RunningEngine, folder: Path) -> int:
+    def _turns(self, page: Page, sandbox: Sandbox, engine: Engine, folder: Path) -> int:
         if self.options.turn != "auto":
             return int(self.options.turn) // 90
         if page.kind in ("digital", "mixed"):
@@ -378,7 +499,7 @@ class _Reading:
         if found is None and "tesseract" in self.ready and page.number not in self.directions:
             direction_folder = folder / "direction"
             direction_folder.mkdir(exist_ok=True)
-            with running("tesseract", folder) as helper:
+            with open_engine("tesseract", folder) as helper:
                 if helper.finds_direction:
                     found = self._direction(page, sandbox, helper, folder)
         return int(found["quarter_turns"]) if found and found["sure"] >= SURE_OF_DIRECTION else 0
@@ -388,7 +509,7 @@ class _Reading:
         inspection: PageInspection,
         page: Page,
         sandbox: Sandbox,
-        engine: RunningEngine,
+        engine: Engine,
         image: Path,
         dpi: int,
     ) -> tuple[PageReading, list[dict[str, Any]]]:
@@ -410,7 +531,7 @@ class _Reading:
                 most_bytes=None,
                 region=[region.x0, region.y0, region.x1, region.y1],
             )
-            found = engine.read(image, self.languages, dpi)
+            found = self._ask(engine, image, dpi)
             # Text drawn over a picture is already in the file.
             new = [
                 line

@@ -1,0 +1,45 @@
+{
+  "engine_id": "onnxtr",
+  "engine_version": "0.10.0",
+  "ran_on": "2027-01-01",
+  "sample": "scan-page.jpg",
+  "sample_source": "The Career and Character of Abraham Lincoln, 1915, archive.org/details/careercharactero00choa_0, public domain",
+  "seconds": 4.6,
+  "request": {
+    "image": "page.png",
+    "languages": [
+      "en"
+    ],
+    "dpi": 200
+  },
+  "response": {
+    "first_line": {
+      "text": "5.",
+      "confidence": 0.9996920824050903,
+      "box": {
+        "x0": 0.029641938250428823,
+        "y0": 0.0078125,
+        "x1": 0.05054674099485418,
+        "y1": 0.021484375
+      },
+      "words": [
+        {
+          "text": "5.",
+          "confidence": 0.9996920824050903,
+          "box": {
+            "x0": 0.029641938250428823,
+            "y0": 0.0078125,
+            "x1": 0.05054674099485418,
+            "y1": 0.021484375
+          }
+        }
+      ]
+    },
+    "lines": 30,
+    "tables": 0,
+    "confidence": 0.968657890764837,
+    "flags": [],
+    "usage": {}
+  },
+  "text_start": "5.\nthe legislature of Illinois, but failed at the polls. Yot his vast popularity with\nthose who knew him was manifest. The district consisted of several counties, but the\nunanimous vote of the people of his own country was for Lincoln, Ano ther unsuccessful\nattempt at storekeeping was followed by better luck at surveying, until his horse and\ninstruments were levied upon under execution for the debts cf his business venture,\n\"I have thus gone into detail in sketching his early years, because. upon\nthese strange foundations the structure of his great fame and service was built. In the\nplace of a"
+}
