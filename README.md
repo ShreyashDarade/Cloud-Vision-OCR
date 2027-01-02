@@ -3,6 +3,18 @@
 Foliotext turns scans, photos and PDFs into text you can search, copy and export, with the OCR
 engine you choose. It runs on your own computer or server.
 
+![The landing page: filmed fire under the words "Document reader with a choice of OCR engines"](docs/screenshots/landing.jpg)
+
+**On this page:** [A tour in pictures](#a-tour-in-pictures) ·
+[Engines](#engines) ·
+[Run it on one computer](#run-it-on-one-computer) ·
+[Run it on a server](#run-it-on-a-server) ·
+[Use your own computer's models](#use-the-models-on-your-own-computer) ·
+[Use it from your programs](#use-it-from-your-own-programs) ·
+[Where things are](#where-things-are) ·
+[Commands](#commands) ·
+[Limits](#limits-worth-knowing)
+
 - **Every page is checked first.** Digital pages keep their own text. Scans and photos are turned,
   straightened and drawn at the size the chosen engine reads best.
 - **One engine, many readers.** Free OCR libraries, vision models, cloud services and your own
@@ -12,12 +24,66 @@ engine you choose. It runs on your own computer or server.
 - **Your keys stay sealed.** Keys to other services are encrypted as they arrive. Only one separate
   process can open them.
 
+## A tour in pictures
+
+The names in bold are the links you see in the app. The pictures show a real account with public-domain
+documents.
+
+### 1. Create your account
+
+Open `/sign-up`. The first account on a new server needs the setup code that the backend prints. After that,
+people join with an invitation link from **Settings**.
+Google and Microsoft sign-in are shown, but not built yet.
+
+![The sign-up page](docs/screenshots/sign-up.jpg)
+
+### 2. Turn on an engine: **Engines**
+
+Free engines have an **Enable** button: accept the licence and the server downloads the engine. Engines
+that need an account have **Connect**, where you paste your own key. One computer with Ollama can be paired
+with **Connect a computer**.
+
+![The Engines page in the workspace](docs/screenshots/engines.jpg)
+
+### 3. Add a document: **Documents**
+
+Drop files anywhere on the page, or paste a link. Pick an engine, or leave it on Automatic. The search box
+looks through the text of every document.
+
+![The Documents page](docs/screenshots/documents.jpg)
+
+![Choosing an engine and how the page is prepared](docs/screenshots/upload.jpg)
+
+### 4. Check the result: open a document
+
+The page is on the left and its text on the right. Point at a line to see where it stands on the page.
+**Read again** tries another engine and then compares the two. **Export** saves the result as plain text,
+Markdown, JSON, hOCR or a searchable PDF.
+
+![A document with its page and its text side by side](docs/screenshots/document.jpg)
+
+### 5. Compare the engines: **Compare engines**, on the public site
+
+Every engine has a page with the record of a real run, its licence, its limits and where your pages go.
+
+![The proof page of one engine](docs/screenshots/engine-proof.jpg)
+
+### 6. Keep an eye on it: **Usage**, **API keys**, **Settings**
+
+| Page | What you do there |
+|---|---|
+| **Usage** | See this month's pages for each engine, and the space your documents take |
+| **API keys** | Create and revoke keys for your own programs |
+| **Settings** | Change your email and password, choose when documents are deleted, see where you are signed in, invite people, delete your account |
+
+![The Usage page](docs/screenshots/usage.jpg)
+
 ## Engines
 
-17 engines are ready, each with the record of a real run on a real page:
+19 engines are ready, each with the record of a real run on a real page:
 
-- **Free, on your server:** RapidOCR, Tesseract, PaddleOCR, OnnxTR, docTR, EasyOCR, and the frameworks
-  Docling, PP-StructureV3, MinerU and Marker
+- **Free, on your server:** RapidOCR, Tesseract, PaddleOCR, OnnxTR, docTR, EasyOCR, Kraken, TrOCR,
+  and the frameworks Docling, PP-StructureV3, MinerU and Marker
 - **On your own computer:** Ollama, with any vision model it runs
 - **With your own account:** OpenAI, Gemini, Groq, OpenRouter, Azure Document Intelligence, OCR.space
 
