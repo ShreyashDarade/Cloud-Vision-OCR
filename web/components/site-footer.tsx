@@ -1,9 +1,12 @@
+import type { ReactNode } from "react";
+
 const SOURCE = "https://github.com/ShreyashDarade/Cloud-Vision-OCR";
 
 /* eslint-disable @next/next/no-html-link-for-pages -- public pages load in full, see (public)/layout.tsx */
-export function SiteFooter({ close = true }: { close?: boolean }) {
+export function SiteFooter({ close = true, ground }: { close?: boolean; ground?: ReactNode }) {
   return (
     <footer className={`footer ${close ? "closing" : ""} footer--dark`} id="contact" aria-label="Foliotext">
+      {ground}
       <div className="wrap">
         {close && (
           <div className="closing__cta close--type">

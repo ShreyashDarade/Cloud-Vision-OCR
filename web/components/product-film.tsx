@@ -28,7 +28,7 @@ const ease = (value: number) => 1 - (1 - value) ** 3;
 
 /** Where the drawn pointer is, as shares of the stage. */
 const PATH: [number, number, number][] = [
-  [0, 1.05, 0.95], [1.3, 0.5, 0.52], [2.3, 0.5, 0.52], [4.2, 0.36, 0.6], [6, 0.3, 0.3], [11.8, 0.3, 0.86],
+  [0, 0.84, 0.8], [1.3, 0.5, 0.52], [2.3, 0.5, 0.52], [4.2, 0.36, 0.6], [6, 0.3, 0.3], [11.8, 0.3, 0.86],
   [12.9, 0.78, 0.155], [14.6, 0.78, 0.155], [16.1, 0.925, 0.05], [16.9, 0.9, 0.36], [19, 0.9, 0.36],
 ];
 function pointerAt(time: number): [number, number] {
@@ -100,7 +100,7 @@ export function ProductFilm() {
 
   return (
     <div ref={root} className={styles.film}>
-      <div className={styles.stage} role="img" aria-label="Foliotext reading a page typed in 1915: the file is uploaded, checked, read line by line, searched for the word Lincoln and exported as a PDF.">
+      <div className={`${styles.stage} ui`} role="img" aria-label="Foliotext reading a page typed in 1915: the file is uploaded, checked, read line by line, searched for the word Lincoln and exported as a PDF.">
         <div className={styles.bar}>
           <span className={styles.name}>{open > 0 ? FILE : "Documents"}</span>
           {open > 0 && <span className={styles.chip} data-state={status}>{status}</span>}
@@ -165,9 +165,9 @@ export function ProductFilm() {
           </div>
         )}
         {saved && <div className={styles.toast}>{scramble("lincoln-address-1915.pdf saved", part(time, 17.3, 18), seed)}</div>}
-        {arrive > 0 && open < 1 && (
-          <div className={styles.file} style={{ left: `${px * 100}%`, top: `${py * 100}%`, opacity: 1 - open, transform: `translate(-46%, -62%) scale(${1 - open * 0.3})` }}>
-            <Image src={page} alt="" sizes="160px" />
+        {open < 0.4 && (
+          <div className={styles.file} style={{ left: `${px * 100}%`, top: `${py * 100}%`, opacity: 1 - open * 2.5, transform: `translate(-46%, -62%) scale(${1 - open * 0.75})` }}>
+            <Image src={page} alt="" sizes="160px" loading="eager" />
           </div>
         )}
         <svg className={styles.pointer} style={{ left: `${px * 100}%`, top: `${py * 100}%` }} viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2.5 20 12l-7.2 1.6L9 20.5z" /></svg>

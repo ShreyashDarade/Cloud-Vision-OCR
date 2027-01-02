@@ -1,3 +1,3 @@
+/* The ground of the whole page. The footer holds it, and everything else lies on top. */
 .field { position: fixed; inset: 0; z-index: 0; width: 100%; height: 100%; pointer-events: none; }
-:global(main) > .field ~ section { position: relative; z-index: 1; }
-:global(main):has(> .field) ~ footer { position: relative; z-index: 1; }
+:global(main):has(~ footer > .field) > section { position: relative; z-index: 1; }

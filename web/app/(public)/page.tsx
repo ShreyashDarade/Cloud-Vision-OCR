@@ -17,7 +17,7 @@ import styles from "./landing.module.css";
 const QUESTIONS = [
   ["Which document files can I upload?", "PDF, PNG, JPEG, TIFF, BMP, GIF and WEBP, up to 50 MB and 500 pages each unless the person running this server sets other limits."],
   ["Do my documents leave the server?", "Only when you pick an engine that runs somewhere else. Each engine's page says where your pages go, and free engines read them here."],
-  ["Which OCR engines read handwriting?", "The free engines read print well and handwriting poorly. Look for engines marked for handwriting."],
+  ["Which OCR engines read handwriting?", "Among the free engines, TrOCR reads neat, modern English writing. AI models do better on hurried or old hands. Each engine's page says what it can do."],
   ["Is hidden text in a document read?", "Words hidden in a file, such as white text on white paper, are left out of the result and the page is marked."],
   ["How do I delete a document?", "Delete it from your list. The file, its page images and its text are removed from the server."],
 ] as const;
@@ -34,7 +34,6 @@ export default async function Landing() {
   return (
     <>
       <main id="top">
-        <EmberField />
         <section className={`hero ${styles.hero}`} data-enter="" aria-labelledby="hero-h">
           <FireHero />
           <div className="wrap">
@@ -108,7 +107,7 @@ export default async function Landing() {
           </div>
         </section>
       </main>
-      <SiteFooter />
+      <SiteFooter ground={<EmberField />} />
     </>
   );
 }
