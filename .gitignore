@@ -2,8 +2,25 @@
 .env
 .env.*
 !.env.example
+plans.yaml
 *.key
 *.pem
+*.p12
+*.pfx
+# Key files as Google, Amazon and others hand them out
+*service*account*.json
+client_secret*.json
+credentials*.json
+*accessKeys*.csv
+
+# Data: documents, engines, vault, backups
+/data/
+/backend/data/
+*.dump
+*.sql.gz
+*.sqlite3
+*.log
+!.daily-logs/**
 
 # Python
 __pycache__/
@@ -11,8 +28,8 @@ __pycache__/
 .venv/
 venv/
 *.egg-info/
-/backend/dist/
-/connector/dist/
+dist/
+build/
 .ruff_cache/
 .mypy_cache/
 
@@ -23,21 +40,16 @@ node_modules/
 next-env.d.ts
 *.tsbuildinfo
 
-# Design tooling output
+# Output of design and browser checks. Pictures for the README are in docs/screenshots.
 .taste-skill/
+.playwright-mcp/
+/shots/
 /web/shots/
 
-# Local data
-/data/
-*.log
-!.daily-logs/**
-
-# Editors and systems
+# Editors, assistants and systems
 .idea/
 .vscode/
+.claude/
 .DS_Store
 Thumbs.db
-/.playwright-mcp/
-/web/.playwright-mcp/
-/shots/
-/plans.yaml
+desktop.ini
