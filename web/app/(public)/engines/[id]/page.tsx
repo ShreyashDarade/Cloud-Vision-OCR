@@ -8,7 +8,7 @@ type Props = { params: Promise<{ id: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const found = await getEngine((await params).id);
-  return found ? { title: `${found.engine.name}: a real run`, description: found.engine.summary } : {};
+  return found ? { title: `${found.engine.name}: OCR result on a real page`, description: found.engine.summary } : {};
 }
 
 export default async function EnginePage({ params }: Props) {

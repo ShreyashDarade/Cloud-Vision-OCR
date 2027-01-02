@@ -1,7 +1,8 @@
-# Foliotext
+# Foliotext: open-source OCR with a choice of engines
 
-Foliotext turns scans, photos and PDFs into text you can search, copy and export, with the OCR
-engine you choose. It runs on your own computer or server.
+Foliotext is a free, self-hosted OCR app. It turns scans, photos and PDFs into text you can search, copy
+and export, with the engine you choose: Tesseract, PaddleOCR, docTR, EasyOCR, Docling, Ollama, OpenAI,
+Gemini and 11 more. It runs on your own computer or server.
 
 ![The landing page: filmed fire under the words "Document reader with a choice of OCR engines"](docs/screenshots/landing.jpg)
 
@@ -13,7 +14,8 @@ engine you choose. It runs on your own computer or server.
 [Use it from your programs](#use-it-from-your-own-programs) ·
 [Where things are](#where-things-are) ·
 [Commands](#commands) ·
-[Limits](#limits-worth-knowing)
+[Limits](#limits-worth-knowing) ·
+[Help out](#help-out)
 
 - **Every page is checked first.** Digital pages keep their own text. Scans and photos are turned,
   straightened and drawn at the size the chosen engine reads best.
@@ -210,6 +212,11 @@ docs/            how it works, how to run it, where the engine facts come from
 - Google and Microsoft sign-in are not built yet. The buttons say "Coming soon".
 - No outside firm has audited this software. What it protects, and what it does not, is in
   [docs/security.md](docs/security.md).
+
+## Help out
+
+The most useful thing you can add is a real run of one of the 30 engines nobody has recorded yet.
+[CONTRIBUTING.md](CONTRIBUTING.md) shows how.
 
 ## Licence
 

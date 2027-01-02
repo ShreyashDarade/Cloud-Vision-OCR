@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 import { ProsePage } from "@/components/prose-page";
+import { SITE } from "@/lib/site";
 
 export const metadata: Metadata = { title: "API reference", description: "Upload documents and get their text from your own programs." };
-
-const BASE = process.env.FOLIOTEXT_PUBLIC_URL ?? "http://localhost:3000";
 
 export default function Developers() {
   return (
@@ -15,15 +14,15 @@ export default function Developers() {
       </div></section>
       <section><h2>Read a document</h2><div>
         <p>1. Upload it. Leave out <code>run</code> to let Foliotext choose among the engines you enabled.</p>
-        <pre>{`curl ${BASE}/api/v1/documents \\
+        <pre>{`curl ${SITE}/api/v1/documents \\
   -H "Authorization: Bearer $FOLIOTEXT_KEY" \\
   -H "Idempotency-Key: invoice-2041" \\
   -F "files=@invoice.pdf" \\
   -F 'run={"engine":"rapidocr","options":{"languages":["en"]}}'`}</pre>
         <p>2. Ask for the reading named in <code>latest_run.id</code> until its status is <code>ready</code>, <code>partly_ready</code> or <code>failed</code>.</p>
-        <pre>{`curl ${BASE}/api/v1/runs/$RUN_ID -H "Authorization: Bearer $FOLIOTEXT_KEY"`}</pre>
+        <pre>{`curl ${SITE}/api/v1/runs/$RUN_ID -H "Authorization: Bearer $FOLIOTEXT_KEY"`}</pre>
         <p>3. Fetch the result as <code>txt</code>, <code>md</code>, <code>json</code>, <code>hocr</code> or <code>pdf</code>.</p>
-        <pre>{`curl "${BASE}/api/v1/runs/$RUN_ID/export?format=json" -H "Authorization: Bearer $FOLIOTEXT_KEY"`}</pre>
+        <pre>{`curl "${SITE}/api/v1/runs/$RUN_ID/export?format=json" -H "Authorization: Bearer $FOLIOTEXT_KEY"`}</pre>
       </div></section>
       <section><h2>Errors</h2><div>
         <p>Every error has the same shape. Act on <code>code</code>, show <code>message</code>, and quote <code>request_id</code> when you ask for help.</p>

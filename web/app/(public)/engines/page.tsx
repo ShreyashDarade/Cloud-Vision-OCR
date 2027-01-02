@@ -3,7 +3,7 @@ import { ProsePage } from "@/components/prose-page";
 import { FAMILIES, HANDWRITING, RUNS } from "@/lib/engine-words";
 import { getEngines } from "@/lib/server";
 
-export const metadata: Metadata = { title: "OCR engines", description: "The OCR engines Foliotext offers, each with the record of a real run." };
+export const metadata: Metadata = { title: "Compare OCR engines on real pages", description: "Free OCR libraries, vision models and cloud OCR services, each with the page it read, the time it took and the text it found." };
 
 export default async function Engines() {
   const engines = await getEngines();

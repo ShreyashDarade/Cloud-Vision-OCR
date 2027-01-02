@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { JetBrains_Mono, Schibsted_Grotesk } from "next/font/google";
 import { connection } from "next/server";
+import { SITE } from "@/lib/site";
 import "@/styles/kit/system.css";
 import "@/styles/kit/cards.css";
 import "@/styles/kit/motion.css";
@@ -13,16 +14,17 @@ const text = Schibsted_Grotesk({ subsets: ["latin", "latin-ext"], variable: "--f
 const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains" });
 
 const description =
-  "Foliotext turns scans, photos and PDFs into text you can search, copy and export, with the OCR engine you choose.";
+  "Foliotext is an open-source OCR app you can run yourself. It turns scans, photos and PDFs into text you can search, copy and export, with the OCR engine you choose.";
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.FOLIOTEXT_PUBLIC_URL ?? "http://localhost:3000"),
-  title: { default: "Foliotext: a document reader with a choice of OCR engines", template: "%s | Foliotext" },
+  metadataBase: new URL(SITE),
+  alternates: { canonical: "./" },
+  title: { default: "Foliotext: open-source OCR for scans, photos and PDFs", template: "%s | Foliotext" },
   description,
   icons: { icon: { url: "/favicon.svg", type: "image/svg+xml" } },
   openGraph: {
     type: "website",
-    title: "Foliotext: a document reader with a choice of OCR engines",
+    title: "Foliotext: open-source OCR for scans, photos and PDFs",
     description: "Turn scans, photos and PDFs into text you can search, copy and export.",
     images: ["/share.jpg"],
   },
