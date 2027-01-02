@@ -118,8 +118,11 @@ class Engine:
         assert self.sandbox  # noqa: S101
         if self.settings.run.program:
             languages = tesseract_names(languages, self.languages)
+        seconds = self.settings.seconds if self.settings.run.library else None
         try:
-            return self.sandbox.call("read", image=str(image), languages=languages, dpi=dpi)
+            return self.sandbox.call(
+                "read", seconds=seconds, image=str(image), languages=languages, dpi=dpi
+            )
         except SandboxRefused as refused:
             raise EngineFailure(refused.code, refused.message) from None
         except SandboxFailed as failed:
@@ -226,6 +229,7 @@ def _library(
         "MODELSCOPE_CACHE",
         "TORCH_HOME",
         "MINERU_HOME",
+        "FOLIOTEXT_MODELS",
     )
     environment = {name: str(models) for name in homes}
     environment |= {"DO_NOT_TRACK": "true", "HF_HUB_DISABLE_TELEMETRY": "1"}

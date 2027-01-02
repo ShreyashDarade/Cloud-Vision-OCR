@@ -1,0 +1,34 @@
+{
+  "engine_id": "kraken",
+  "engine_version": "7.3",
+  "ran_on": "2027-01-02",
+  "sample": "scan-page.jpg",
+  "sample_source": "The Career and Character of Abraham Lincoln, 1915, archive.org/details/careercharactero00choa_0, public domain",
+  "seconds": 44.3,
+  "request": {
+    "image": "page.png",
+    "languages": [
+      "en"
+    ],
+    "dpi": 200
+  },
+  "response": {
+    "first_line": {
+      "text": "5.",
+      "confidence": 0.9785193800926208,
+      "box": {
+        "x0": 0.025157232704402517,
+        "y0": 0.0029914529914529917,
+        "x1": 0.052601486563750716,
+        "y1": 0.021367521367521368
+      },
+      "words": []
+    },
+    "lines": 30,
+    "tables": 0,
+    "confidence": 0.9973679361198587,
+    "flags": [],
+    "usage": {}
+  },
+  "text_start": "5.\nthe legislature of Illincis, but failed at the polls. Yot his vast popularity with\nthose who knew him was manifest. The district consisted of several counties, but the\nunanimous vote of the people of his own country was for Lincoln. Another unsuccessful\nattempt at storekeeping was followed by better luck at surveying, until his horse and\ninstruments were levied upon under execution for the debts of his business venture.\n\"I have thus gone into detail in sketching his early years, because upon\nthese strange foundations the structure of his great fame and service was built. In the\nplace of a s"
+}

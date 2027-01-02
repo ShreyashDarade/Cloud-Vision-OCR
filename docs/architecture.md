@@ -47,6 +47,9 @@ understand the answer. There are three ways to run something: a Python `library`
 `program` on the computer, or a `web` address. Adding an engine means adding an entry and recording a
 real run.
 
+TrOCR and Kraken read one line at a time. `app/sandbox/line_engines.py` finds the lines for them first;
+their models and versions are still in the settings.
+
 A library's models are fetched when it is installed, with a network but without any document. Their
 fingerprints are kept, and from then on the engine reads offline.
 

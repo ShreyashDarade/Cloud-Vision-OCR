@@ -5,14 +5,23 @@ only the standard library, NumPy and Pillow. One JSON message per line, both way
 """
 
 import importlib
+import importlib.util
 import json
 import sys
 from importlib.metadata import version
+from pathlib import Path
 
 
 def find(name):
     """ "rapidocr.RapidOCR" -> the class RapidOCR in the module rapidocr."""
     module, _, member = name.rpartition(".")
+    if module == "line_engines" and module not in sys.modules:
+        # Foliotext's own helper, by its exact place: this process does not search our folder.
+        place = importlib.util.spec_from_file_location(
+            module, Path(__file__).with_name(f"{module}.py")
+        )
+        sys.modules[module] = importlib.util.module_from_spec(place)
+        place.loader.exec_module(sys.modules[module])
     return getattr(importlib.import_module(module), member)
 
 

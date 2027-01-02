@@ -213,3 +213,49 @@ marker:
       create: { call: marker.converters.pdf.PdfConverter, with: { artifact_dict: { call: marker.models.create_model_dict } } }
       read: { image: file, then: markdown }
   answer: { whole_text: ".", is_markdown: true }
+
+trocr:
+  name: TrOCR
+  maker: Microsoft
+  family: neural
+  summary: Reads English handwriting, one line at a time. RapidOCR's line finder shows it where the lines are.
+  licence: { kind: open, code: Apache-2.0, models: MIT, url: "https://huggingface.co/microsoft/trocr-base-handwritten" }
+  needs: { memory_mb: 6144, download_mb: 2400 }
+  abilities: { positions: line, confidence: true, handwriting: yes, languages: "English" }
+  input: { dpi: 200, longest_side: 4000 }
+  limits: ["English only.", "Good on neat, modern handwriting. Hurried or old writing comes out as guesses that look like real sentences.", "Slow: several seconds a line.", "Mixes the columns of pages that have more than one."]
+  links: { Source code: "https://github.com/microsoft/unilm/tree/master/trocr", Model: "https://huggingface.co/microsoft/trocr-base-handwritten" }
+  seconds: 600
+  run:
+    library:
+      packages: ["transformers==5.27.1", "torch", "torchvision", "rapidocr==3.10.1", "onnxruntime==1.32.0", "opencv-python-headless>=4.10"]
+      leave_out: [opencv-python]
+      version_of: transformers
+      uses_torch: true
+      create: { call: line_engines.TrOCR, with: { model: microsoft/trocr-base-handwritten, revision: eaacaf452b06415df8f10bb6fad3a4c11e609406 } }
+      read: { image: rgb }
+  answer: { from: lines, box: box, text: text, confidence: confidence }
+
+kraken:
+  name: Kraken
+  maker: Benjamin Kiessling and the Kraken project
+  family: neural
+  summary: Made for old books and manuscripts. Finds sloping and curved lines, then reads along them.
+  licence: { kind: open, code: Apache-2.0, models: Apache-2.0, url: "https://github.com/mittagessen/kraken/blob/main/LICENSE" }
+  needs: { memory_mb: 6144, download_mb: 1500 }
+  abilities: { positions: line, confidence: true, handwriting: limited, languages: "44 languages in 10 scripts, among them Latin, Greek, Cyrillic, Arabic and Hebrew" }
+  input: { dpi: 200, longest_side: 4000 }
+  limits: ["Strongest in English, French, German, Latin and Dutch. Other languages have more mistakes.", "May write out abbreviations in old texts."]
+  links: { Source code: "https://github.com/mittagessen/kraken", Documentation: "https://kraken.re", Model: "https://zenodo.org/records/21788405" }
+  seconds: 600
+  run:
+    library:
+      packages: ["kraken==7.3"]
+      version_of: kraken
+      uses_torch: true
+      create:
+        call: line_engines.Kraken
+        # The medium model of the same family read our page no better and took twice as long.
+        with: { model: { address: "https://zenodo.org/records/21788405/files/small.safetensors", sha256: 3108259779f5abfed3908a1c9eafba64d17e4a2a169368c539ecfeff04c018f3 } }
+      read: { image: rgb }
+  answer: { from: lines, box: box, text: text, confidence: confidence }
